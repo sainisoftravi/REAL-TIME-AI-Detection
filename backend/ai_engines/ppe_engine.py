@@ -88,26 +88,24 @@ class PPEEngine(BaseAIEngine):
                 return True
         return False
 
-    def _run(self, img, ox: int, oy: int, conf_thresh: float, options: dict) -> list[DetectionItem]:
+    def _run(self, img, ox: int, oy: int, conf_thresh: float, options: dict, imgsz: int = 640) -> list[DetectionItem]:
         if img is None or img.size == 0:
             return []
 
         selected_keys = [k.lower() for k in (options.get("ppe_classes") or DEFAULT_PPE_CLASSES)]
         violations_only = bool(options.get("ppe_violations_only", False))
-        # Open-vocabulary YOLO-World typically scores lower than fine-tuned models; use 0.25 floor
-        infer_conf = min(conf_thresh, 0.25) if self.is_world else min(conf_thresh, 0.45)
+        eff_thresh = min(conf_thresh, 0.28) if self.is_world else min(conf_thresh, 0.42)
 
         with self.lock:
             if self.is_world:
                 self._sync_world_classes(selected_keys)
-            results = self.model.predict(img, conf=infer_conf, device=self.device, verbose=False)
+            results = self.model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
 
         items = []
         for r in results:
             names = r.names
             for box in r.boxes:
                 conf = float(box.conf[0])
-                eff_thresh = min(conf_thresh, 0.35) if self.is_world else conf_thresh
                 if conf < eff_thresh:
                     continue
                 cls_id = int(box.cls[0])
@@ -136,10 +134,11 @@ class PPEEngine(BaseAIEngine):
         return items
 
     def infer_roi(self, roi_crop, offset: tuple[int, int], conf_thresh: float, options: dict) -> list[DetectionItem]:
-        return self._run(roi_crop, offset[0], offset[1], conf_thresh, options)
+        imgsz = 960 if (roi_crop is not None and max(roi_crop.shape[:2]) > 720) else 640
+        return self._run(roi_crop, offset[0], offset[1], conf_thresh, options, imgsz=imgsz)
 
     def infer_full(self, frame, conf_thresh: float, options: dict) -> list[DetectionItem]:
-        return self._run(frame, 0, 0, conf_thresh, options)
+        return self._run(frame, 0, 0, conf_thresh, options, imgsz=960)
 
     def extract_captures(self, clean_frame, item: DetectionItem):
         return extract_subject_and_context(clean_frame, item.bbox, f"PPE: {item.label}", item.confidence, item.color)
