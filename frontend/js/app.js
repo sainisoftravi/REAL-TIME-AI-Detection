@@ -39,6 +39,28 @@ function setSelectedAiModules(modules) {
   });
   togglePpeOptionsVisibility();
   toggleObjectOptionsVisibility();
+  toggleCountOptionsVisibility();
+}
+
+function toggleCountOptionsVisibility() {
+  const cntChecked = document.querySelector('input[name="aiMod"][value="count"]')?.checked;
+  const row = document.getElementById('countOptionsRow');
+  if (row) row.style.display = cntChecked ? 'flex' : 'none';
+}
+
+function getSelectedCountOptions() {
+  const count_classes = [];
+  document.querySelectorAll('input[name="countClass"]:checked').forEach(el => count_classes.push(el.value));
+  return { count_classes: count_classes.length ? count_classes : ["person", "car", "motorcycle", "bus", "truck", "bicycle"] };
+}
+
+function setSelectedCountOptions(aiOptions) {
+  const opts = aiOptions || {};
+  const defaults = ["person", "car", "motorcycle", "bus", "truck", "bicycle"];
+  const set = new Set(opts.count_classes && opts.count_classes.length ? opts.count_classes : defaults);
+  document.querySelectorAll('input[name="countClass"]').forEach(el => {
+    el.checked = set.has(el.value);
+  });
 }
 
 function togglePpeOptionsVisibility() {
@@ -180,7 +202,8 @@ async function saveCamera() {
   const ai_modules = getSelectedAiModules();
   const ppeOpts = getSelectedPpeOptions();
   const objOpts = getSelectedObjectOptions();
-  const combinedOpts = Object.assign({}, ppeOpts, objOpts);
+  const cntOpts = getSelectedCountOptions();
+  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts);
   if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
 
   if (id) {
@@ -217,6 +240,7 @@ function startEditCamera(id) {
   setSelectedAiModules(cam.ai_modules || ["anpr"]);
   setSelectedPpeOptions(cam.ai_options || {});
   setSelectedObjectOptions(cam.ai_options || {});
+  setSelectedCountOptions(cam.ai_options || {});
   document.getElementById('saveCamBtn').innerText = "Update Camera";
   document.getElementById('cancelEditBtn').style.display = "inline-block";
 }
@@ -228,6 +252,7 @@ function resetCamForm() {
   setSelectedAiModules(["anpr"]);
   setSelectedPpeOptions({});
   setSelectedObjectOptions({});
+  setSelectedCountOptions({});
   document.getElementById('saveCamBtn').innerText = "+ Add Camera";
   document.getElementById('cancelEditBtn').style.display = "none";
 }

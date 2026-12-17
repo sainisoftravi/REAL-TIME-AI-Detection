@@ -2,12 +2,11 @@ import os
 import torch
 from ultralytics import YOLO
 
-from backend.config import MODELS_DIR
+from backend.config import MODELS_DIR, DEFAULT_COUNT_CLASSES
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_subject_and_context
 
 VEHICLE_CLASSES = {"car", "motorcycle", "bus", "truck", "bicycle"}
-COUNT_TARGET_CLASSES = {"person"} | VEHICLE_CLASSES
 
 
 class CountingEngine(BaseAIEngine):
@@ -29,7 +28,7 @@ class CountingEngine(BaseAIEngine):
         if img is None or img.size == 0:
             return []
 
-        # Counting uses a practical floor so distant people/vehicles are still counted reliably
+        allowed = {c.strip().lower() for c in (options.get("count_classes") or DEFAULT_COUNT_CLASSES) if c.strip()}
         eff_thresh = min(conf_thresh, 0.40)
 
         with self.lock:
@@ -46,7 +45,7 @@ class CountingEngine(BaseAIEngine):
                     continue
                 cls_id = int(box.cls[0])
                 cls_name = str(names.get(cls_id, cls_id)).lower()
-                if cls_name not in COUNT_TARGET_CLASSES:
+                if cls_name not in allowed:
                     continue
 
                 counters[cls_name] = counters.get(cls_name, 0) + 1

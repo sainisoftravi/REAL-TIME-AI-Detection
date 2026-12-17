@@ -1,5 +1,6 @@
 import time
 import threading
+from datetime import datetime
 import cv2
 import numpy as np
 
@@ -29,6 +30,8 @@ class CameraWorker:
         self.live_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}
         self._recent_draw_boxes = []
         self._recent_draw_ts = 0.0
+        self._last_recorded_counts = None
+        self._last_count_record_ts = 0.0
 
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -179,6 +182,37 @@ class CameraWorker:
                 )
                 cv2.rectangle(frame, (14, 48), (min(w - 14, 24 + len(count_hud) * 12), 82), (16, 20, 28), -1)
                 cv2.putText(frame, count_hud, (22, 71), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 230, 160), 2)
+
+                total_counted = c["people"] + c["vehicles"]
+                now_cnt = time.time()
+                if (
+                    total_counted > 0
+                    and c != self._last_recorded_counts
+                    and (now_cnt - self._last_count_record_ts) >= 3.5
+                ):
+                    self._last_recorded_counts = dict(c)
+                    self._last_count_record_ts = now_cnt
+                    summary_parts = []
+                    if c["people"] > 0:
+                        summary_parts.append(f"PEOPLE:{c['people']}")
+                    if c["vehicles"] > 0:
+                        summary_parts.append(f"VEHICLES:{c['vehicles']}")
+                    summary_lbl = " | ".join(summary_parts) or "COUNT:0"
+                    annotated_snap = cv2.resize(frame, (960, 540))
+                    cnt_event = {
+                        "ai_type": "count",
+                        "text": summary_lbl,
+                        "conf": 1.0,
+                        "detail_crop": annotated_snap,
+                        "context_crop": annotated_snap,
+                        "zone": f"{len(polygons)} ROI" if polygons else "Full Frame",
+                        "alert_level": "info",
+                        "first_seen": now_cnt,
+                        "last_seen": now_cnt,
+                        "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                    cnt_video_path = self.manager.record_detection(self.cam_id, self.name, cnt_event)
+                    self.clip_buffer.save_async(now_cnt - 2.5, now_cnt + 1.5, cnt_video_path)
 
             fps = 1.0 / max(time.time() - start_t, 1e-5)
             roi_tag = f"{len(polygons)} ROI" if polygons else "FULL"

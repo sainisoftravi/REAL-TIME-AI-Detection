@@ -19,10 +19,13 @@ AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count"]
 
 DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
 
+DEFAULT_COUNT_CLASSES = ["person", "car", "motorcycle", "bus", "truck", "bicycle"]
+
 DEFAULT_AI_OPTIONS = {
     "ppe_classes": list(DEFAULT_PPE_CLASSES),
     "ppe_violations_only": False,
     "object_classes": [],
+    "count_classes": list(DEFAULT_COUNT_CLASSES),
     "fr_threshold": 0.45,
 }
 

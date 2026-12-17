@@ -44,7 +44,7 @@
           <label><input type="checkbox" name="aiMod" value="ppe" onchange="togglePpeOptionsVisibility()" /> PPE (Helmet/Jacket/Gloves/Shoes)</label>
           <label><input type="checkbox" name="aiMod" value="object" onchange="toggleObjectOptionsVisibility()" /> Object Detection</label>
           <label><input type="checkbox" name="aiMod" value="fr" /> Face Recognition</label>
-          <label><input type="checkbox" name="aiMod" value="count" /> People &amp; Vehicle Count</label>
+          <label><input type="checkbox" name="aiMod" value="count" onchange="toggleCountOptionsVisibility()" /> People &amp; Vehicle Count</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
           <strong style="color:#ff7b72;">PPE Items to Detect:</strong>
@@ -65,6 +65,15 @@
             <button type="button" class="sec" style="padding:4px 8px;" onclick="clearObjectSelection()">All COCO (80+)</button>
           </div>
           <div id="objectPresetChips" class="obj-chips"></div>
+        </div>
+        <div id="countOptionsRow" class="ai-selector" style="display:none; border-color:#39d35355;">
+          <strong style="color:#56d364;">Count Filter (Select What to Count):</strong>
+          <label><input type="checkbox" name="countClass" value="person" checked /> Person</label>
+          <label><input type="checkbox" name="countClass" value="car" checked /> Car</label>
+          <label><input type="checkbox" name="countClass" value="motorcycle" checked /> Bike / Motorcycle</label>
+          <label><input type="checkbox" name="countClass" value="bus" checked /> Bus</label>
+          <label><input type="checkbox" name="countClass" value="truck" checked /> Truck</label>
+          <label><input type="checkbox" name="countClass" value="bicycle" checked /> Bicycle</label>
         </div>
         <div id="cameraList"></div>
       </div>
@@ -91,6 +100,7 @@
         <button class="sec" data-filter="ppe" onclick="setFeedFilter('ppe')">PPE</button>
         <button class="sec" data-filter="object" onclick="setFeedFilter('object')">Object</button>
         <button class="sec" data-filter="fr" onclick="setFeedFilter('fr')">FR</button>
+        <button class="sec" data-filter="count" onclick="setFeedFilter('count')">Count</button>
       </div>
       <div class="feed-list" id="plateFeed"></div>
     </div>
