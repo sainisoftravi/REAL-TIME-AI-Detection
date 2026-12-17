@@ -53,11 +53,15 @@
           <label><input type="checkbox" name="ppeClass" value="mask" /> Mask / Goggles</label>
           <label style="margin-left:auto; color:#ffd700;"><input type="checkbox" id="ppeViolationsOnly" /> Record Violations Only</label>
         </div>
-        <div id="objectOptionsRow" class="ai-selector" style="display:none; border-color:#d2992255;">
-          <strong style="color:#e3b341;">Objects to Detect:</strong>
-          <input type="text" id="objectClassesInput" placeholder="Leave blank for ALL objects, or e.g.: car, scooter, bus, person, camera, bag, luggage, chair, stand, tv, fridge" style="flex:1; min-width:260px;" />
-          <button type="button" class="sec" style="padding:4px 8px;" onclick="document.getElementById('objectClassesInput').value=''">All (80+)</button>
-          <button type="button" class="sec" style="padding:4px 8px;" onclick="document.getElementById('objectClassesInput').value='car, scooter, bus, person, camera, bag, luggage, chair, stand, tv, fridge'">Custom Preset</button>
+        <div id="objectOptionsRow" class="ai-selector" style="display:none; border-color:#d2992255; flex-direction:column; align-items:stretch;">
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%;">
+            <strong style="color:#e3b341;">Objects to Test / Detect:</strong>
+            <input type="text" id="objectClassesInput" placeholder="Leave blank for ALL 80+ COCO objects, or click chips / type custom (e.g. dustbin, crate)" style="flex:1; min-width:220px;" oninput="syncObjectChipsFromInput()" />
+            <input type="text" id="customObjInput" placeholder="Add object (e.g. dustbin)" style="width:165px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomObjectTag();}" />
+            <button type="button" class="roi" style="padding:4px 8px;" onclick="addCustomObjectTag()">+ Add</button>
+            <button type="button" class="sec" style="padding:4px 8px;" onclick="clearObjectSelection()">All COCO (80+)</button>
+          </div>
+          <div id="objectPresetChips" class="obj-chips"></div>
         </div>
         <div id="cameraList"></div>
       </div>

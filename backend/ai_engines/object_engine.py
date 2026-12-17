@@ -46,7 +46,7 @@ class ObjectDetectionEngine(BaseAIEngine):
         requested = [c.strip().lower() for c in raw_classes if c.strip()]
         use_world = bool(requested and any(c not in self.coco_names for c in requested))
 
-        eff_thresh = min(conf_thresh, 0.28) if use_world else min(conf_thresh, 0.35)
+        eff_thresh = min(conf_thresh, 0.22) if use_world else min(conf_thresh, 0.35)
 
         with self.lock:
             if use_world:

@@ -47,10 +47,60 @@ function togglePpeOptionsVisibility() {
   if (row) row.style.display = ppeChecked ? 'flex' : 'none';
 }
 
+const OBJECT_PRESET_TAGS = [
+  "person", "car", "scooter", "motorcycle", "bus", "truck", "bicycle",
+  "dustbin", "bag", "backpack", "luggage", "chair", "table", "tv",
+  "laptop", "camera", "fridge", "crate", "stand", "bottle"
+];
+
+function renderObjectPresetChips() {
+  const container = document.getElementById('objectPresetChips');
+  if (!container) return;
+  const current = new Set(getSelectedObjectOptions().object_classes.map(s => s.toLowerCase()));
+  container.innerHTML = OBJECT_PRESET_TAGS.map(tag => {
+    const active = current.has(tag) ? 'active' : '';
+    return `<span class="obj-chip ${active}" onclick="toggleObjectTag('${tag}')">${tag}</span>`;
+  }).join('');
+}
+
+function toggleObjectTag(tag) {
+  const list = getSelectedObjectOptions().object_classes.map(s => s.toLowerCase());
+  const idx = list.indexOf(tag.toLowerCase());
+  if (idx >= 0) list.splice(idx, 1);
+  else list.push(tag.toLowerCase());
+  document.getElementById('objectClassesInput').value = list.join(', ');
+  renderObjectPresetChips();
+}
+
+function addCustomObjectTag() {
+  const el = document.getElementById('customObjInput');
+  const val = (el?.value || "").trim().toLowerCase();
+  if (!val) return;
+  const list = getSelectedObjectOptions().object_classes.map(s => s.toLowerCase());
+  val.split(',').map(s => s.trim()).filter(Boolean).forEach(t => {
+    if (!list.includes(t)) list.push(t);
+  });
+  document.getElementById('objectClassesInput').value = list.join(', ');
+  el.value = "";
+  renderObjectPresetChips();
+}
+
+function clearObjectSelection() {
+  document.getElementById('objectClassesInput').value = "";
+  renderObjectPresetChips();
+}
+
+function syncObjectChipsFromInput() {
+  renderObjectPresetChips();
+}
+
 function toggleObjectOptionsVisibility() {
   const objChecked = document.querySelector('input[name="aiMod"][value="object"]')?.checked;
   const row = document.getElementById('objectOptionsRow');
-  if (row) row.style.display = objChecked ? 'flex' : 'none';
+  if (row) {
+    row.style.display = objChecked ? 'flex' : 'none';
+    if (objChecked) renderObjectPresetChips();
+  }
 }
 
 function getSelectedObjectOptions() {
@@ -65,6 +115,7 @@ function setSelectedObjectOptions(aiOptions) {
   if (input) {
     input.value = (opts.object_classes && opts.object_classes.length) ? opts.object_classes.join(', ') : '';
   }
+  renderObjectPresetChips();
 }
 
 function getSelectedPpeOptions() {
