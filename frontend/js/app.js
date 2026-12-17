@@ -47,20 +47,45 @@ function togglePpeOptionsVisibility() {
   if (row) row.style.display = ppeChecked ? 'flex' : 'none';
 }
 
-const OBJECT_PRESET_TAGS = [
-  "person", "car", "scooter", "motorcycle", "bus", "truck", "bicycle",
-  "dustbin", "bag", "backpack", "luggage", "chair", "table", "tv",
-  "laptop", "camera", "fridge", "crate", "stand", "bottle"
+const COCO_80_CLASSES = [
+  "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
+  "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat",
+  "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "backpack",
+  "umbrella", "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard", "sports ball",
+  "kite", "baseball bat", "baseball glove", "skateboard", "surfboard", "tennis racket",
+  "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+  "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake",
+  "chair", "couch", "potted plant", "bed", "dining table", "toilet", "tv", "laptop",
+  "mouse", "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink",
+  "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"
 ];
+
+const CUSTOM_EXTRA_OBJECTS = ["dustbin", "scooter", "bag", "luggage", "camera", "fridge", "crate", "stand"];
+const ALL_OBJECT_TAGS = [...new Set([...COCO_80_CLASSES, ...CUSTOM_EXTRA_OBJECTS])];
+const COCO_SET = new Set(COCO_80_CLASSES);
 
 function renderObjectPresetChips() {
   const container = document.getElementById('objectPresetChips');
   if (!container) return;
-  const current = new Set(getSelectedObjectOptions().object_classes.map(s => s.toLowerCase()));
-  container.innerHTML = OBJECT_PRESET_TAGS.map(tag => {
-    const active = current.has(tag) ? 'active' : '';
-    return `<span class="obj-chip ${active}" onclick="toggleObjectTag('${tag}')">${tag}</span>`;
-  }).join('');
+  const selected = getSelectedObjectOptions().object_classes.map(s => s.toLowerCase());
+  const currentSet = new Set(selected);
+  const query = (document.getElementById('objSearchInput')?.value || "").trim().toLowerCase();
+
+  const badge = document.getElementById('objSelectedBadge');
+  if (badge) {
+    badge.innerText = selected.length ? `(${selected.length} selected)` : "(All 80+ COCO)";
+  }
+
+  const allKnown = [...new Set([...selected, ...ALL_OBJECT_TAGS])];
+  const visible = query ? allKnown.filter(tag => tag.includes(query)) : allKnown;
+
+  container.innerHTML = visible.length
+    ? visible.map(tag => {
+        const active = currentSet.has(tag) ? 'active' : '';
+        const customCls = COCO_SET.has(tag) ? '' : 'custom';
+        return `<span class="obj-chip ${active} ${customCls}" onclick="toggleObjectTag('${tag}')">${tag}</span>`;
+      }).join('')
+    : `<span style="font-size:11px; color:#8b949e;">No matching object. Use "+ Add" to add "${query}".</span>`;
 }
 
 function toggleObjectTag(tag) {

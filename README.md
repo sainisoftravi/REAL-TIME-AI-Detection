@@ -15,7 +15,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 - **Per-Camera AI Selection:** Assign one or multiple AI pipelines per RTSP stream:
   - **ANPR:** Car/bus & 2-line bike/scooty license plate recognition (`fast-alpr`).
   - **PPE Detection:** Selective per-camera monitoring for **Helmet**, **Jacket / Vest** (with HSV high-visibility neon/orange verification to prevent casual sweater/jacket false positives), **Gloves**, **Shoes / Boots**, and **Mask**.
-  - **Object Detection:** Detects **all 80+ COCO objects** (`yolo11s.pt` at `imgsz=960`) or **any custom objects you pick/type in the UI** (`dustbin`, `scooter`, `crate`, `camera`, `bag`, `luggage`, `chair`, `stand`, `tv`, `fridge`, etc.) via YOLO-World.
+  - **Object Detection:** Searchable & selectable list of **all 80 COCO objects** (`yolo11s.pt` at `imgsz=960`) plus **custom objects** (`dustbin`, `scooter`, `crate`, `camera`, `bag`, `luggage`, `stand`, `fridge`, etc.) via YOLO-World.
   - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.

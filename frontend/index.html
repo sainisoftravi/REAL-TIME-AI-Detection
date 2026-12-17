@@ -56,9 +56,10 @@
         </div>
         <div id="objectOptionsRow" class="ai-selector" style="display:none; border-color:#d2992255; flex-direction:column; align-items:stretch;">
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%;">
-            <strong style="color:#e3b341;">Objects to Test / Detect:</strong>
-            <input type="text" id="objectClassesInput" placeholder="Leave blank for ALL 80+ COCO objects, or click chips / type custom (e.g. dustbin, crate)" style="flex:1; min-width:220px;" oninput="syncObjectChipsFromInput()" />
-            <input type="text" id="customObjInput" placeholder="Add object (e.g. dustbin)" style="width:165px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomObjectTag();}" />
+            <strong style="color:#e3b341;">Objects to Detect <span id="objSelectedBadge" style="font-weight:400; color:#8b949e;">(All 80+ COCO)</span>:</strong>
+            <input type="text" id="objectClassesInput" placeholder="Selected objects (blank = All 80+ COCO)" style="flex:1; min-width:200px;" oninput="syncObjectChipsFromInput()" />
+            <input type="text" id="objSearchInput" placeholder="Search 80+ objects..." style="width:165px;" oninput="renderObjectPresetChips()" />
+            <input type="text" id="customObjInput" placeholder="Add custom (e.g. dustbin)" style="width:170px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomObjectTag();}" />
             <button type="button" class="roi" style="padding:4px 8px;" onclick="addCustomObjectTag()">+ Add</button>
             <button type="button" class="sec" style="padding:4px 8px;" onclick="clearObjectSelection()">All COCO (80+)</button>
           </div>
