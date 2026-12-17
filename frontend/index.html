@@ -41,7 +41,7 @@
           <strong style="color:#8b949e;">Select AI Modules for this RTSP:</strong>
           <label><input type="checkbox" name="aiMod" value="anpr" checked onchange="togglePpeOptionsVisibility()" /> ANPR (Plates)</label>
           <label><input type="checkbox" name="aiMod" value="ppe" onchange="togglePpeOptionsVisibility()" /> PPE (Helmet/Jacket/Gloves/Shoes)</label>
-          <label><input type="checkbox" name="aiMod" value="object" /> Object Detection</label>
+          <label><input type="checkbox" name="aiMod" value="object" onchange="toggleObjectOptionsVisibility()" /> Object Detection</label>
           <label><input type="checkbox" name="aiMod" value="fr" /> Face Recognition</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
@@ -52,6 +52,12 @@
           <label><input type="checkbox" name="ppeClass" value="shoes" checked /> Shoes / Boots</label>
           <label><input type="checkbox" name="ppeClass" value="mask" /> Mask / Goggles</label>
           <label style="margin-left:auto; color:#ffd700;"><input type="checkbox" id="ppeViolationsOnly" /> Record Violations Only</label>
+        </div>
+        <div id="objectOptionsRow" class="ai-selector" style="display:none; border-color:#d2992255;">
+          <strong style="color:#e3b341;">Objects to Detect:</strong>
+          <input type="text" id="objectClassesInput" placeholder="Leave blank for ALL objects, or e.g.: car, scooter, bus, person, camera, bag, luggage, chair, stand, tv, fridge" style="flex:1; min-width:260px;" />
+          <button type="button" class="sec" style="padding:4px 8px;" onclick="document.getElementById('objectClassesInput').value=''">All (80+)</button>
+          <button type="button" class="sec" style="padding:4px 8px;" onclick="document.getElementById('objectClassesInput').value='car, scooter, bus, person, camera, bag, luggage, chair, stand, tv, fridge'">Custom Preset</button>
         </div>
         <div id="cameraList"></div>
       </div>

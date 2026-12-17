@@ -38,12 +38,33 @@ function setSelectedAiModules(modules) {
     el.checked = set.has(el.value);
   });
   togglePpeOptionsVisibility();
+  toggleObjectOptionsVisibility();
 }
 
 function togglePpeOptionsVisibility() {
   const ppeChecked = document.querySelector('input[name="aiMod"][value="ppe"]')?.checked;
   const row = document.getElementById('ppeOptionsRow');
   if (row) row.style.display = ppeChecked ? 'flex' : 'none';
+}
+
+function toggleObjectOptionsVisibility() {
+  const objChecked = document.querySelector('input[name="aiMod"][value="object"]')?.checked;
+  const row = document.getElementById('objectOptionsRow');
+  if (row) row.style.display = objChecked ? 'flex' : 'none';
+}
+
+function getSelectedObjectOptions() {
+  const raw = document.getElementById('objectClassesInput')?.value || "";
+  const object_classes = raw.split(',').map(s => s.trim()).filter(Boolean);
+  return { object_classes };
+}
+
+function setSelectedObjectOptions(aiOptions) {
+  const opts = aiOptions || {};
+  const input = document.getElementById('objectClassesInput');
+  if (input) {
+    input.value = (opts.object_classes && opts.object_classes.length) ? opts.object_classes.join(', ') : '';
+  }
 }
 
 function getSelectedPpeOptions() {
@@ -82,11 +103,13 @@ async function saveCamera() {
   const rtsp_url = document.getElementById('camUrl').value;
   const ai_modules = getSelectedAiModules();
   const ppeOpts = getSelectedPpeOptions();
+  const objOpts = getSelectedObjectOptions();
+  const combinedOpts = Object.assign({}, ppeOpts, objOpts);
   if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
 
   if (id) {
     const existing = currentCameras.find(c => c.id === id);
-    const mergedOpts = Object.assign({}, existing?.ai_options || {}, ppeOpts);
+    const mergedOpts = Object.assign({}, existing?.ai_options || {}, combinedOpts);
     await fetch(`/api/cameras/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -102,7 +125,7 @@ async function saveCamera() {
     await fetch('/api/cameras', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, rtsp_url, enabled: true, ai_modules, ai_options: ppeOpts })
+      body: JSON.stringify({ name, rtsp_url, enabled: true, ai_modules, ai_options: combinedOpts })
     });
   }
   resetCamForm();
@@ -117,6 +140,7 @@ function startEditCamera(id) {
   document.getElementById('camUrl').value = cam.rtsp_url;
   setSelectedAiModules(cam.ai_modules || ["anpr"]);
   setSelectedPpeOptions(cam.ai_options || {});
+  setSelectedObjectOptions(cam.ai_options || {});
   document.getElementById('saveCamBtn').innerText = "Update Camera";
   document.getElementById('cancelEditBtn').style.display = "inline-block";
 }
@@ -127,6 +151,7 @@ function resetCamForm() {
   document.getElementById('camUrl').value = "";
   setSelectedAiModules(["anpr"]);
   setSelectedPpeOptions({});
+  setSelectedObjectOptions({});
   document.getElementById('saveCamBtn').innerText = "+ Add Camera";
   document.getElementById('cancelEditBtn').style.display = "none";
 }

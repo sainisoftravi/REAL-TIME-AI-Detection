@@ -22,7 +22,7 @@ DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
 DEFAULT_AI_OPTIONS = {
     "ppe_classes": list(DEFAULT_PPE_CLASSES),
     "ppe_violations_only": False,
-    "object_classes": ["person", "car", "truck", "motorcycle", "bicycle"],
+    "object_classes": [],
     "fr_threshold": 0.45,
 }
 

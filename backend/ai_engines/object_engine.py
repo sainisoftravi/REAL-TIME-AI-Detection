@@ -1,6 +1,6 @@
 import os
 import torch
-from ultralytics import YOLO
+from ultralytics import YOLO, YOLOWorld
 
 from backend.config import MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
@@ -8,7 +8,7 @@ from backend.core.roi_utils import extract_subject_and_context
 
 
 class ObjectDetectionEngine(BaseAIEngine):
-    """Real-time Multi-Class Object Detection."""
+    """Real-time Object Detection supporting all COCO classes + custom open-vocabulary classes."""
 
     ai_type = "object"
 
@@ -19,26 +19,59 @@ class ObjectDetectionEngine(BaseAIEngine):
         model_ref = local_model if os.path.exists(local_model) else env_model
 
         self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
-        print(f"[OBJECT] Loading model {model_ref} on {self.device}...")
-        self.model = YOLO(model_ref)
+        print(f"[OBJECT] Loading base model {model_ref} on {self.device}...")
+        self.coco_model = YOLO(model_ref)
+        self.coco_names = {str(v).lower() for v in self.coco_model.names.values()}
+
+        self.world_model = None
+        self._world_classes: tuple[str, ...] = ()
+
+    def _get_world_model(self, classes: list[str]):
+        if self.world_model is None:
+            world_path = os.path.join(MODELS_DIR, "yolov8s-worldv2.pt")
+            ref = world_path if os.path.exists(world_path) else "yolov8s-worldv2.pt"
+            print(f"[OBJECT] Loading YOLO-World ({ref}) for custom classes: {classes}")
+            self.world_model = YOLOWorld(ref)
+        cls_tuple = tuple(classes)
+        if cls_tuple != self._world_classes:
+            self.world_model.set_classes(list(cls_tuple))
+            self._world_classes = cls_tuple
+        return self.world_model
 
     def _run(self, img, ox: int, oy: int, conf_thresh: float, options: dict) -> list[DetectionItem]:
         if img is None or img.size == 0:
             return []
-        allowed = {c.strip().lower() for c in options.get("object_classes", []) if c.strip()}
-        with self.lock:
-            results = self.model.predict(img, conf=min(conf_thresh, 0.45), device=self.device, verbose=False)
 
+        raw_classes = options.get("object_classes") or []
+        requested = [c.strip().lower() for c in raw_classes if c.strip()]
+        use_world = bool(requested and any(c not in self.coco_names for c in requested))
+
+        with self.lock:
+            if use_world:
+                try:
+                    model = self._get_world_model(requested)
+                    infer_conf = min(conf_thresh, 0.25)
+                    results = model.predict(img, conf=infer_conf, device=self.device, verbose=False)
+                except Exception as exc:
+                    print(f"[OBJECT] YOLO-World error ({exc}); using COCO model.")
+                    use_world = False
+                    results = self.coco_model.predict(img, conf=min(conf_thresh, 0.40), device=self.device, verbose=False)
+            else:
+                results = self.coco_model.predict(img, conf=min(conf_thresh, 0.40), device=self.device, verbose=False)
+
+        allowed = set(requested)
+        eff_thresh = min(conf_thresh, 0.30) if use_world else conf_thresh
         items = []
+
         for r in results:
             names = r.names
             for box in r.boxes:
                 conf = float(box.conf[0])
-                if conf < conf_thresh:
+                if conf < eff_thresh:
                     continue
                 cls_id = int(box.cls[0])
                 cls_name = str(names.get(cls_id, cls_id))
-                if allowed and cls_name.lower() not in allowed:
+                if allowed and not use_world and cls_name.lower() not in allowed:
                     continue
                 x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
                 items.append(
