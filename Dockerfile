@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
     python3-dev \
     build-essential \
+    git \
     ffmpeg \
     libgl1 \
     libglib2.0-0 \

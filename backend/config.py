@@ -17,8 +17,11 @@ for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR):
 
 AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr"]
 
+DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
+
 DEFAULT_AI_OPTIONS = {
-    "ppe_violations_only": True,
+    "ppe_classes": list(DEFAULT_PPE_CLASSES),
+    "ppe_violations_only": False,
     "object_classes": ["person", "car", "truck", "motorcycle", "bicycle"],
     "fr_threshold": 0.45,
 }

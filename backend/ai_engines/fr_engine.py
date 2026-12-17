@@ -8,7 +8,7 @@ from insightface.app import FaceAnalysis
 
 from backend.config import FACE_DIR, MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
-from backend.core.roi_utils import extract_subject_and_context
+from backend.core.roi_utils import extract_face_and_context
 
 GALLERY_PATH = os.path.join(FACE_DIR, "gallery.json")
 
@@ -28,7 +28,7 @@ class FaceRecognitionEngine(BaseAIEngine):
             root=MODELS_DIR,
             providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
         )
-        self.app.prepare(ctx_id=0, det_size=(640, 640))
+        self.app.prepare(ctx_id=0, det_size=(960, 960))
         self._load_gallery()
 
     def _load_gallery(self):
@@ -124,9 +124,11 @@ class FaceRecognitionEngine(BaseAIEngine):
         items = []
         for f in faces:
             det_score = float(getattr(f, "det_score", 0.9))
-            if det_score < min(conf_thresh, 0.50):
+            if det_score < min(conf_thresh, 0.55):
                 continue
             x1, y1, x2, y2 = [int(v) for v in f.bbox]
+            if (x2 - x1) < 28 or (y2 - y1) < 28:
+                continue
             name, sim, matched = self._match(f.normed_embedding.astype(np.float32), fr_thresh)
             color = (255, 130, 80) if matched else (180, 180, 255)
             items.append(
@@ -149,4 +151,4 @@ class FaceRecognitionEngine(BaseAIEngine):
         return self._run(frame, 0, 0, conf_thresh, options)
 
     def extract_captures(self, clean_frame, item: DetectionItem):
-        return extract_subject_and_context(clean_frame, item.bbox, f"FR: {item.label}", item.confidence, item.color)
+        return extract_face_and_context(clean_frame, item.bbox, f"FR: {item.label}", item.confidence, item.color)

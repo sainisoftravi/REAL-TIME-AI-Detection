@@ -39,10 +39,19 @@
         </div>
         <div class="ai-selector">
           <strong style="color:#8b949e;">Select AI Modules for this RTSP:</strong>
-          <label><input type="checkbox" name="aiMod" value="anpr" checked /> ANPR (Plates)</label>
-          <label><input type="checkbox" name="aiMod" value="ppe" /> PPE (Helmet/Vest)</label>
+          <label><input type="checkbox" name="aiMod" value="anpr" checked onchange="togglePpeOptionsVisibility()" /> ANPR (Plates)</label>
+          <label><input type="checkbox" name="aiMod" value="ppe" onchange="togglePpeOptionsVisibility()" /> PPE (Helmet/Jacket/Gloves/Shoes)</label>
           <label><input type="checkbox" name="aiMod" value="object" /> Object Detection</label>
           <label><input type="checkbox" name="aiMod" value="fr" /> Face Recognition</label>
+        </div>
+        <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
+          <strong style="color:#ff7b72;">PPE Items to Detect:</strong>
+          <label><input type="checkbox" name="ppeClass" value="helmet" checked /> Helmet</label>
+          <label><input type="checkbox" name="ppeClass" value="jacket" checked /> Jacket / Vest</label>
+          <label><input type="checkbox" name="ppeClass" value="gloves" checked /> Gloves</label>
+          <label><input type="checkbox" name="ppeClass" value="shoes" checked /> Shoes / Boots</label>
+          <label><input type="checkbox" name="ppeClass" value="mask" /> Mask / Goggles</label>
+          <label style="margin-left:auto; color:#ffd700;"><input type="checkbox" id="ppeViolationsOnly" /> Record Violations Only</label>
         </div>
         <div id="cameraList"></div>
       </div>

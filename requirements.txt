@@ -7,4 +7,5 @@ opencv-python-headless>=4.10.0
 fast-alpr>=0.2.0
 onnxruntime-gpu>=1.19.0
 ultralytics>=8.3.0
+open-clip-torch>=2.24.0
 insightface>=0.7.3

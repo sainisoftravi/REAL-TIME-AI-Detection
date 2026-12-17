@@ -131,6 +131,7 @@ class CameraWorker:
                             context_crop=context_crop,
                             zone_name=zone_name,
                             alert_level=item.alert_level,
+                            frame_ts=start_t,
                         )
 
             fps = 1.0 / max(time.time() - start_t, 1e-5)

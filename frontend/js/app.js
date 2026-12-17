@@ -37,6 +37,33 @@ function setSelectedAiModules(modules) {
   document.querySelectorAll('input[name="aiMod"]').forEach(el => {
     el.checked = set.has(el.value);
   });
+  togglePpeOptionsVisibility();
+}
+
+function togglePpeOptionsVisibility() {
+  const ppeChecked = document.querySelector('input[name="aiMod"][value="ppe"]')?.checked;
+  const row = document.getElementById('ppeOptionsRow');
+  if (row) row.style.display = ppeChecked ? 'flex' : 'none';
+}
+
+function getSelectedPpeOptions() {
+  const ppe_classes = [];
+  document.querySelectorAll('input[name="ppeClass"]:checked').forEach(el => ppe_classes.push(el.value));
+  const ppe_violations_only = Boolean(document.getElementById('ppeViolationsOnly')?.checked);
+  return {
+    ppe_classes: ppe_classes.length ? ppe_classes : ["helmet", "jacket", "gloves", "shoes"],
+    ppe_violations_only
+  };
+}
+
+function setSelectedPpeOptions(aiOptions) {
+  const opts = aiOptions || {};
+  const set = new Set(opts.ppe_classes && opts.ppe_classes.length ? opts.ppe_classes : ["helmet", "jacket", "gloves", "shoes"]);
+  document.querySelectorAll('input[name="ppeClass"]').forEach(el => {
+    el.checked = set.has(el.value);
+  });
+  const violEl = document.getElementById('ppeViolationsOnly');
+  if (violEl) violEl.checked = Boolean(opts.ppe_violations_only);
 }
 
 async function saveConfidence() {
@@ -54,10 +81,12 @@ async function saveCamera() {
   const name = document.getElementById('camName').value;
   const rtsp_url = document.getElementById('camUrl').value;
   const ai_modules = getSelectedAiModules();
+  const ppeOpts = getSelectedPpeOptions();
   if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
 
   if (id) {
     const existing = currentCameras.find(c => c.id === id);
+    const mergedOpts = Object.assign({}, existing?.ai_options || {}, ppeOpts);
     await fetch(`/api/cameras/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -65,14 +94,15 @@ async function saveCamera() {
         name,
         rtsp_url,
         enabled: existing ? existing.enabled : true,
-        ai_modules
+        ai_modules,
+        ai_options: mergedOpts
       })
     });
   } else {
     await fetch('/api/cameras', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, rtsp_url, enabled: true, ai_modules })
+      body: JSON.stringify({ name, rtsp_url, enabled: true, ai_modules, ai_options: ppeOpts })
     });
   }
   resetCamForm();
@@ -86,6 +116,7 @@ function startEditCamera(id) {
   document.getElementById('camName').value = cam.name;
   document.getElementById('camUrl').value = cam.rtsp_url;
   setSelectedAiModules(cam.ai_modules || ["anpr"]);
+  setSelectedPpeOptions(cam.ai_options || {});
   document.getElementById('saveCamBtn').innerText = "Update Camera";
   document.getElementById('cancelEditBtn').style.display = "inline-block";
 }
@@ -95,6 +126,7 @@ function resetCamForm() {
   document.getElementById('camName').value = "";
   document.getElementById('camUrl').value = "";
   setSelectedAiModules(["anpr"]);
+  setSelectedPpeOptions({});
   document.getElementById('saveCamBtn').innerText = "+ Add Camera";
   document.getElementById('cancelEditBtn').style.display = "none";
 }
@@ -244,12 +276,15 @@ async function refreshState() {
       const isEnabled = c.enabled !== false;
       const roiCount = (c.rois || []).length;
       const aiBadges = (c.ai_modules || ["anpr"]).map(m => `<span class="ai-pill ${m}">${m}</span>`).join('');
+      const ppeList = (c.ai_modules || []).includes("ppe") && c.ai_options?.ppe_classes?.length
+        ? `<span style="color:#ff7b72;font-size:11px;">[${c.ai_options.ppe_classes.join(', ')}]</span>`
+        : '';
       return `
         <div class="cam-item ${isEnabled ? 'enabled' : 'disabled'}">
           <div class="cam-meta">
             <div class="cam-name">
               <span>${c.name}</span>
-              ${aiBadges}
+              ${aiBadges} ${ppeList}
               ${isEnabled ? '<span style="color:#00e599;font-size:11px;">● LIVE</span>' : '<span style="color:#8b949e;font-size:11px;">○ PAUSED</span>'}
               ${roiCount ? `<span style="color:#ffd700;font-size:11px;"> • ${roiCount} ROI${roiCount > 1 ? 's' : ''}</span>` : ''}
             </div>

@@ -14,9 +14,9 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 - **Multi-RTSP Camera Support:** Add, edit, pause/resume, and delete live RTSP camera feeds.
 - **Per-Camera AI Selection:** Assign one or multiple AI pipelines per RTSP stream:
   - **ANPR:** Car/bus & 2-line bike/scooty license plate recognition (`fast-alpr`).
-  - **PPE Detection:** Helmet, vest, mask, and violation detection.
-  - **Object Detection:** Real-time YOLO object detection with class filtering.
-  - **Face Recognition (FR):** Live face detection & gallery matching (`insightface`).
+  - **PPE Detection:** Selective per-camera monitoring for **Helmet**, **Jacket / Vest**, **Gloves**, **Shoes / Boots**, and **Mask** (with `Violations Only` toggle and YOLO-World zero-shot fallback).
+  - **Object Detection:** Real-time YOLO object detection with class filtering & multi-person IoU tracking.
+  - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
 - **Interactive Inspection Modal:** Pan/zoom captured images and play/download detection video clips.
@@ -36,6 +36,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 | [backend/api/](backend/api/cameras.py) | REST & MJPEG endpoints for streams, cameras, ROIs, events, and FR gallery |
 | [frontend/](frontend/index.html) | Modular UI (live grid, ROI drawer, AI selector, FR enrollment, zoom/MP4 modal) |
 | [PLAN.md](PLAN.md) | Complete modular architecture & roadmap |
+| [PLAN_PPE_FR_OD_IMPROVEMENTS.md](PLAN_PPE_FR_OD_IMPROVEMENTS.md) | Multi-person tracking, FR clarity, & selective PPE plan |
 | [INSTALLATION.md](INSTALLATION.md) | Host setup & Docker deployment guide |
 
 ---

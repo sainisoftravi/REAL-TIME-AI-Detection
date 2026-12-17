@@ -21,7 +21,7 @@ def compile_polygons(rois: list, w: int, h: int):
     return compiled
 
 
-def upscale_and_sharpen(crop, target_w: int):
+def upscale_and_sharpen(crop, target_w: int, strength: float = 0.4):
     """Upscales small crops to target_w using Lanczos4 and applies light unsharp masking."""
     if crop is None or crop.size == 0:
         return crop
@@ -29,8 +29,8 @@ def upscale_and_sharpen(crop, target_w: int):
     if w < target_w:
         scale = target_w / max(w, 1)
         crop = cv2.resize(crop, (target_w, max(1, int(h * scale))), interpolation=cv2.INTER_LANCZOS4)
-    blur = cv2.GaussianBlur(crop, (0, 0), 1.2)
-    return cv2.addWeighted(crop, 1.4, blur, -0.4, 0)
+    blur = cv2.GaussianBlur(crop, (0, 0), 1.0)
+    return cv2.addWeighted(crop, 1.0 + strength, blur, -strength, 0)
 
 
 def extract_plate_and_vehicle(clean_frame, bbox, plate_text: str = "", conf: float = 0.0):
@@ -135,3 +135,53 @@ def extract_subject_and_context(clean_frame, bbox, label: str = "", conf: float 
         context_img = np.vstack((header_bar, context_img))
 
     return detail_crop, context_img
+
+
+def extract_face_and_context(clean_frame, bbox, label: str = "", conf: float = 0.0, color=(255, 130, 80)):
+    """
+    High-clarity Face Recognition dual-capture:
+    1. face_crop: 640px wide head+shoulders crop with gentle sharpening (no harsh halos).
+    2. context_img: 800px wide person/scene framing.
+    """
+    h, w = clean_frame.shape[:2]
+    x1, y1, x2, y2 = bbox
+    bw = max(1, x2 - x1)
+    bh = max(1, y2 - y1)
+
+    pad_x = max(24, int(bw * 0.45))
+    pad_top = max(30, int(bh * 0.55))
+    pad_bot = max(24, int(bh * 0.40))
+    fx1, fy1 = max(0, x1 - pad_x), max(0, y1 - pad_top)
+    fx2, fy2 = min(w, x2 + pad_x), min(h, y2 + pad_bot)
+    face_crop = upscale_and_sharpen(clean_frame[fy1:fy2, fx1:fx2].copy(), target_w=640, strength=0.22)
+
+    sx1, sx2 = max(0, int(x1 - bw * 2.2)), min(w, int(x2 + bw * 2.2))
+    sy1, sy2 = max(0, int(y1 - bh * 1.4)), min(h, int(y2 + bh * 2.8))
+    raw_ctx = clean_frame[sy1:sy2, sx1:sx2].copy()
+    if raw_ctx.size == 0:
+        return face_crop, clean_frame.copy()
+
+    orig_w = raw_ctx.shape[1]
+    target_w = 800
+    scale = (target_w / max(orig_w, 1)) if orig_w < target_w else 1.0
+    context_img = upscale_and_sharpen(raw_ctx, target_w=target_w, strength=0.25)
+
+    bx1, by1 = int((x1 - sx1) * scale), int((y1 - sy1) * scale)
+    bx2, by2 = int((x2 - sx1) * scale), int((y2 - sy1) * scale)
+    cv2.rectangle(context_img, (bx1, by1), (bx2, by2), color, 2)
+
+    if label:
+        bar_h = 38
+        header_bar = np.full((bar_h, context_img.shape[1], 3), (20, 24, 30), dtype=np.uint8)
+        cv2.putText(
+            header_bar,
+            f"{label}   |   CONF: {conf:.0%}",
+            (14, 26),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.72,
+            color,
+            2,
+        )
+        context_img = np.vstack((header_bar, context_img))
+
+    return face_crop, context_img
