@@ -1,0 +1,164 @@
+import time
+import threading
+import cv2
+import numpy as np
+
+from backend.core.rtsp_reader import LatestFrameReader
+from backend.core.tracker import EventTrackManager
+from backend.core.clip_recorder import ClipBuffer
+from backend.core.roi_utils import compile_polygons
+
+
+class CameraWorker:
+    """Dedicated capture, multi-ROI polygon multi-AI inference, tracking, and clip recording."""
+
+    def __init__(self, cam_cfg: dict, manager):
+        self.cam_id = cam_cfg["id"]
+        self.name = cam_cfg["name"]
+        self.rtsp_url = cam_cfg["rtsp_url"]
+        self.rois = cam_cfg.get("rois", [])
+        self.ai_modules = cam_cfg.get("ai_modules", ["anpr"])
+        self.ai_options = cam_cfg.get("ai_options", {})
+        self.manager = manager
+
+        self.running = True
+        self.latest_jpeg = self._make_placeholder_jpeg(f"Connecting: {self.name}...")
+        self.tracker = EventTrackManager(max_dist=180.0, exit_timeout=1.0)
+        self.reader = LatestFrameReader(self.rtsp_url)
+        self.clip_buffer = ClipBuffer(buffer_seconds=6.5, maxlen=220)
+
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
+
+    @staticmethod
+    def _make_placeholder_jpeg(msg: str) -> bytes:
+        blank = np.full((480, 854, 3), (20, 24, 32), dtype=np.uint8)
+        cv2.putText(blank, msg, (60, 240), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 220, 180), 2)
+        _, buf = cv2.imencode(".jpg", blank)
+        return buf.tobytes()
+
+    def _run_engines(self, crop, offset, is_roi: bool, conf_thresh: float):
+        results = []
+        for ai_type in list(self.ai_modules or []):
+            try:
+                engine = self.manager.registry.get(ai_type)
+                if is_roi:
+                    items = engine.infer_roi(crop, offset, conf_thresh, self.ai_options)
+                else:
+                    items = engine.infer_full(crop, conf_thresh, self.ai_options)
+                results.extend((engine, item) for item in items)
+            except Exception as exc:
+                print(f"[WARN] [{self.name}] AI '{ai_type}' inference error: {exc}")
+        return results
+
+    def _loop(self):
+        while self.running:
+            frame = self.reader.read()
+            if frame is None:
+                time.sleep(0.03)
+                continue
+
+            start_t = time.time()
+            clean_frame = frame.copy()
+            h, w = frame.shape[:2]
+            conf_thresh = float(self.manager.cfg.get("confidence_threshold", 0.75))
+            polygons = compile_polygons(self.rois, w, h)
+
+            all_detections = []  # (engine, item, zone_name, poly_pts)
+
+            if polygons:
+                overlay = frame.copy()
+                for zone_name, poly_pts, color in polygons:
+                    mask = np.zeros((h, w), dtype=np.uint8)
+                    cv2.fillPoly(mask, [poly_pts], 255)
+                    masked = cv2.bitwise_and(clean_frame, clean_frame, mask=mask)
+
+                    rx, ry, rw, rh = cv2.boundingRect(poly_pts)
+                    pad = 16
+                    rx1, ry1 = max(0, rx - pad), max(0, ry - pad)
+                    rx2, ry2 = min(w, rx + rw + pad), min(h, ry + rh + pad)
+                    roi_crop = masked[ry1:ry2, rx1:rx2]
+
+                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh):
+                        all_detections.append((engine, item, zone_name, poly_pts))
+
+                    cv2.fillPoly(overlay, [poly_pts], color)
+                    cv2.polylines(frame, [poly_pts], isClosed=True, color=color, thickness=2)
+                    top_pt = poly_pts[np.argmin(poly_pts[:, 1])]
+                    cv2.putText(
+                        frame,
+                        zone_name,
+                        (max(10, int(top_pt[0])), max(24, int(top_pt[1]) - 8)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.65,
+                        color,
+                        2,
+                    )
+                cv2.addWeighted(overlay, 0.14, frame, 0.86, 0, frame)
+            else:
+                for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh):
+                    all_detections.append((engine, item, "Full Frame", None))
+
+            for engine, item, zone_name, poly_pts in all_detections:
+                x1, y1, x2, y2 = item.bbox
+                x1, y1 = max(0, x1), max(0, y1)
+                x2, y2 = min(w, x2), min(h, y2)
+
+                if poly_pts is not None:
+                    cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+                    if cv2.pointPolygonTest(poly_pts, (cx, cy), False) < 0:
+                        continue
+
+                cv2.rectangle(frame, (x1, y1), (x2, y2), item.color, 2)
+
+                if item.label:
+                    tag_prefix = item.ai_type.upper()
+                    label = f"[{tag_prefix}] {item.label} ({item.confidence:.0%})"
+                    lbl_y1 = min(h - 26, y2 + 4)
+                    lbl_y2 = min(h, y2 + 30)
+                    lbl_x2 = min(w, x1 + max(120, len(label) * 12))
+                    cv2.rectangle(frame, (x1, lbl_y1), (lbl_x2, lbl_y2), item.color, -1)
+                    cv2.putText(frame, label, (x1 + 4, lbl_y2 - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (0, 0, 0), 2)
+
+                    if item.should_record:
+                        detail_crop, context_crop = engine.extract_captures(clean_frame, item)
+                        self.tracker.update(
+                            ai_type=item.ai_type,
+                            bbox=(x1, y1, x2, y2),
+                            label=item.label,
+                            conf=item.confidence,
+                            detail_crop=detail_crop,
+                            context_crop=context_crop,
+                            zone_name=zone_name,
+                            alert_level=item.alert_level,
+                        )
+
+            fps = 1.0 / max(time.time() - start_t, 1e-5)
+            roi_tag = f"{len(polygons)} ROI" if polygons else "FULL"
+            ai_tag = "+".join(m.upper() for m in (self.ai_modules or [])) or "NONE"
+            cv2.putText(
+                frame,
+                f"{self.name} | {fps:.1f} FPS | {roi_tag} | AI: {ai_tag}",
+                (18, 36),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.72,
+                (0, 255, 0),
+                2,
+            )
+
+            out_view = cv2.resize(frame, (960, 540))
+            self.clip_buffer.push(time.time(), out_view)
+
+            _, jpeg = cv2.imencode(".jpg", out_view, [int(cv2.IMWRITE_JPEG_QUALITY), 78])
+            self.latest_jpeg = jpeg.tobytes()
+
+            for finalized in self.tracker.flush_completed():
+                video_path = self.manager.record_detection(self.cam_id, self.name, finalized)
+                clip_start = finalized["first_seen"] - 2.0
+                clip_end = finalized["last_seen"] + 1.2
+                self.clip_buffer.save_async(clip_start, clip_end, video_path)
+
+    def stop(self):
+        self.running = False
+        self.reader.stop()
+        self.thread.join(timeout=3.0)

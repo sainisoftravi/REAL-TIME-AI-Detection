@@ -1,0 +1,13 @@
+{
+  "confidence_threshold": 0.83,
+  "active_camera_id": "cam-332f46",
+  "cameras": [
+    {
+      "id": "cam-ae80f6",
+      "name": "CAM_PTZ",
+      "rtsp_url": "rtsp://10.10.10.50:8554/0b2a40cc-9406-4ccb-96db-0a1d6dca23d9",
+      "enabled": true,
+      "rois": []
+    }
+  ]
+}

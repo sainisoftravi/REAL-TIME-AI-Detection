@@ -1,0 +1,36 @@
+import threading
+from backend.ai_engines.base import BaseAIEngine
+
+
+class AIRegistry:
+    """Lazy-loads and shares AI engine instances across all CameraWorkers."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._engines: dict[str, BaseAIEngine] = {}
+
+    def get(self, ai_type: str) -> BaseAIEngine:
+        with self._lock:
+            if ai_type not in self._engines:
+                if ai_type == "anpr":
+                    from backend.ai_engines.anpr_engine import ANPREngine
+                    self._engines[ai_type] = ANPREngine()
+                elif ai_type == "ppe":
+                    from backend.ai_engines.ppe_engine import PPEEngine
+                    self._engines[ai_type] = PPEEngine()
+                elif ai_type == "object":
+                    from backend.ai_engines.object_engine import ObjectDetectionEngine
+                    self._engines[ai_type] = ObjectDetectionEngine()
+                elif ai_type == "fr":
+                    from backend.ai_engines.fr_engine import FaceRecognitionEngine
+                    self._engines[ai_type] = FaceRecognitionEngine()
+                else:
+                    raise ValueError(f"Unknown AI module: {ai_type}")
+            return self._engines[ai_type]
+
+    def preload(self, ai_types: list[str]):
+        for t in ai_types:
+            try:
+                self.get(t)
+            except Exception as exc:
+                print(f"[WARN] Failed to preload AI module '{t}': {exc}")

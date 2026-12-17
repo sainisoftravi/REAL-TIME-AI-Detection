@@ -1,0 +1,46 @@
+# Real-Time Multi-AI Video Analytics Platform (ANPR + PPE + Object Detection + FR)
+
+A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastAPI**, **OpenCV**, **FFmpeg**, and **NVIDIA CUDA** (tuned for RTX 3060).
+
+> **Documentation Workflow:**
+> - Feature & architecture designs are planned in [PLAN.md](PLAN.md) before implementation.
+> - Setup & Docker deployment instructions live in [INSTALLATION.md](INSTALLATION.md).
+> - After each completed milestone/commit, this `README.md` is updated with the latest architecture and usage details.
+
+---
+
+## Features
+
+- **Multi-RTSP Camera Support:** Add, edit, pause/resume, and delete live RTSP camera feeds.
+- **Per-Camera AI Selection:** Assign one or multiple AI pipelines per RTSP stream:
+  - **ANPR:** Car/bus & 2-line bike/scooty license plate recognition (`fast-alpr`).
+  - **PPE Detection:** Helmet, vest, mask, and violation detection.
+  - **Object Detection:** Real-time YOLO object detection with class filtering.
+  - **Face Recognition (FR):** Live face detection & gallery matching (`insightface`).
+- **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
+- **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
+- **Interactive Inspection Modal:** Pan/zoom captured images and play/download detection video clips.
+
+---
+
+## Project Architecture & Files
+
+| Path | Description |
+| :--- | :--- |
+| [setup_host.sh](setup_host.sh) | Host prerequisite checker/installer (Ubuntu 22–26 + RTX 3060/4060/5080) |
+| [Dockerfile](Dockerfile) | CUDA 12.8 + FFmpeg + Python 3 + PyTorch/ONNXRuntime-GPU image |
+| [docker-compose.yml](docker-compose.yml) | Single-command GPU Docker deployment (`docker compose up -d --build`) |
+| [backend/main.py](backend/main.py) | FastAPI entrypoint & router wiring |
+| [backend/core/](backend/core/camera_worker.py) | RTSP reader, ROI polygon utils, event tracker, H.264 MP4 clip recorder |
+| [backend/ai_engines/](backend/ai_engines/registry.py) | Modular AI engines: `anpr_engine.py`, `ppe_engine.py`, `object_engine.py`, `fr_engine.py` |
+| [backend/api/](backend/api/cameras.py) | REST & MJPEG endpoints for streams, cameras, ROIs, events, and FR gallery |
+| [frontend/](frontend/index.html) | Modular UI (live grid, ROI drawer, AI selector, FR enrollment, zoom/MP4 modal) |
+| [PLAN.md](PLAN.md) | Complete modular architecture & roadmap |
+| [INSTALLATION.md](INSTALLATION.md) | Host setup & Docker deployment guide |
+
+---
+
+## Quick Links
+
+- **Architecture & Roadmap:** See [PLAN.md](PLAN.md)
+- **Installation & Docker Guide:** See [INSTALLATION.md](INSTALLATION.md)

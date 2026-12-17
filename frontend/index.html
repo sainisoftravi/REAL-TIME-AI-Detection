@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Multi-AI Real-Time Video Analytics (ANPR + PPE + Object + FR)</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Multi-AI Real-Time Video Analytics (ANPR • PPE • Object • FR)</h1>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span id="camCountBadge" style="font-size:13px; color:#8b949e;">0 Live Streams</span>
+      <button class="sec" id="showAllBtn" style="display:none;" onclick="setFocusCam(null)">Show All Cameras Grid</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="left-col">
+      <div id="videoGrid" class="video-grid"></div>
+
+      <div class="panel">
+        <h2>Global Confidence Threshold</h2>
+        <div class="row" style="margin-bottom:0;">
+          <label for="confSlider">Minimum Confidence:</label>
+          <input type="range" id="confSlider" min="30" max="98" value="75" oninput="document.getElementById('confVal').innerText = this.value + '%'" />
+          <strong id="confVal" style="color:#00e599; min-width:44px;">75%</strong>
+          <button onclick="saveConfidence()">Apply Confidence</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Manage RTSP Cameras &amp; Per-Stream AI Selection</h2>
+        <div class="row">
+          <input type="hidden" id="editCamId" value="" />
+          <input type="text" id="camName" placeholder="Camera Name (e.g. Gate 1)" style="width:180px;" />
+          <input type="text" id="camUrl" placeholder="rtsp://user:pass@ip:554/stream" style="flex:1; min-width:240px;" />
+          <button id="saveCamBtn" onclick="saveCamera()">+ Add Camera</button>
+          <button class="sec" id="cancelEditBtn" style="display:none;" onclick="resetCamForm()">Cancel</button>
+        </div>
+        <div class="ai-selector">
+          <strong style="color:#8b949e;">Select AI Modules for this RTSP:</strong>
+          <label><input type="checkbox" name="aiMod" value="anpr" checked /> ANPR (Plates)</label>
+          <label><input type="checkbox" name="aiMod" value="ppe" /> PPE (Helmet/Vest)</label>
+          <label><input type="checkbox" name="aiMod" value="object" /> Object Detection</label>
+          <label><input type="checkbox" name="aiMod" value="fr" /> Face Recognition</label>
+        </div>
+        <div id="cameraList"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Face Recognition (FR) Gallery Enrollment</h2>
+        <div class="row">
+          <input type="text" id="faceName" placeholder="Person Name (e.g. John Doe)" style="width:200px;" />
+          <input type="file" id="faceFile" accept="image/*" />
+          <button onclick="enrollFace()">+ Enroll Face</button>
+        </div>
+        <div id="faceGalleryList" class="face-grid"></div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <h2 style="margin:0 0 10px 0; font-size:16px; color:#00e599; display:flex; justify-content:space-between; align-items:center;">
+        <span>Live AI Detections (Click to Zoom / Watch Clip)</span>
+        <button class="sec" style="padding:4px 10px; font-size:12px;" onclick="clearPlates()">Clear</button>
+      </h2>
+      <div class="filter-tabs">
+        <button class="tab-active" data-filter="all" onclick="setFeedFilter('all')">All</button>
+        <button class="sec" data-filter="anpr" onclick="setFeedFilter('anpr')">ANPR</button>
+        <button class="sec" data-filter="ppe" onclick="setFeedFilter('ppe')">PPE</button>
+        <button class="sec" data-filter="object" onclick="setFeedFilter('object')">Object</button>
+        <button class="sec" data-filter="fr" onclick="setFeedFilter('fr')">FR</button>
+      </div>
+      <div class="feed-list" id="plateFeed"></div>
+    </div>
+  </div>
+
+  <!-- Interactive Zoom + Video Lightbox Modal -->
+  <div id="inspectModal" class="modal-backdrop" onclick="if(event.target === this) closeInspectModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <span id="modalPlateText" style="font-size:22px; font-weight:800; color:#00e599; letter-spacing:1px;"></span>
+          <span id="modalMeta" style="font-size:13px; color:#8b949e; margin-left:12px;"></span>
+        </div>
+
+        <div class="zoom-toolbar">
+          <span style="font-size:12px; color:#8b949e;">Image Zoom (Scroll / Drag):</span>
+          <button class="sec" style="padding:4px 10px;" onclick="stepZoom(-0.4)">−</button>
+          <strong id="zoomLevelLabel" style="color:#00e599; min-width:48px; text-align:center; font-size:13px;">100%</strong>
+          <button class="sec" style="padding:4px 10px;" onclick="stepZoom(0.4)">+</button>
+          <button class="roi" style="padding:4px 10px;" onclick="resetZoom()">Reset</button>
+        </div>
+
+        <button class="sec" onclick="closeInspectModal()">Close (Esc)</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="modal-pane">
+          <div class="zoom-viewport" id="vpVehicle">
+            <img id="modalVehicleImg" src="" alt="Context View" />
+          </div>
+          <div class="modal-pane-label">
+            <span>1. Context Capture</span>
+            <span style="font-size:11px; color:#58a6ff;">Wheel to zoom • Drag to pan</span>
+          </div>
+        </div>
+
+        <div class="modal-pane">
+          <div class="zoom-viewport" id="vpPlate">
+            <img id="modalPlateImg" src="" alt="Detail Close-Up" />
+          </div>
+          <div class="modal-pane-label">
+            <span>2. Subject / Plate Close-Up</span>
+            <span style="font-size:11px; color:#58a6ff;">Wheel to zoom • Drag to pan</span>
+          </div>
+        </div>
+
+        <div class="modal-pane">
+          <div class="modal-video-wrap">
+            <video id="modalVideoPlayer" controls autoplay loop muted playsinline></video>
+          </div>
+          <div class="modal-pane-label">
+            <span>3. Live Detection Video Clip</span>
+            <a id="modalVideoDownload" href="#" download style="color:#00e599; text-decoration:none; font-size:11px;">⬇ Download MP4</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/inspect_modal.js"></script>
+  <script src="/static/js/roi_drawer.js"></script>
+  <script src="/static/js/face_gallery.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

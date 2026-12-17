@@ -1,0 +1,275 @@
+let currentCameras = [];
+let currentDetections = [];
+let filteredDetections = [];
+let activeFeedFilter = "all";
+let sliderDirty = false;
+let lastGridSignature = "";
+let lastFeedSignature = "";
+let focusedCamId = null;
+
+document.getElementById('confSlider').addEventListener('mousedown', () => sliderDirty = true);
+document.getElementById('confSlider').addEventListener('mouseup', () => sliderDirty = false);
+
+function setFeedFilter(aiType) {
+  activeFeedFilter = aiType;
+  document.querySelectorAll('.filter-tabs button').forEach(btn => {
+    btn.className = btn.dataset.filter === aiType ? 'tab-active' : 'sec';
+  });
+  lastFeedSignature = "";
+  renderFeed();
+}
+
+function setFocusCam(camId) {
+  focusedCamId = camId;
+  document.getElementById('showAllBtn').style.display = camId ? 'inline-block' : 'none';
+  lastGridSignature = "";
+  refreshState();
+}
+
+function getSelectedAiModules() {
+  const checked = [];
+  document.querySelectorAll('input[name="aiMod"]:checked').forEach(el => checked.push(el.value));
+  return checked.length ? checked : ["anpr"];
+}
+
+function setSelectedAiModules(modules) {
+  const set = new Set(modules && modules.length ? modules : ["anpr"]);
+  document.querySelectorAll('input[name="aiMod"]').forEach(el => {
+    el.checked = set.has(el.value);
+  });
+}
+
+async function saveConfidence() {
+  const pct = parseInt(document.getElementById('confSlider').value, 10);
+  await fetch('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confidence_threshold: pct / 100.0 })
+  });
+  refreshState();
+}
+
+async function saveCamera() {
+  const id = document.getElementById('editCamId').value;
+  const name = document.getElementById('camName').value;
+  const rtsp_url = document.getElementById('camUrl').value;
+  const ai_modules = getSelectedAiModules();
+  if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
+
+  if (id) {
+    const existing = currentCameras.find(c => c.id === id);
+    await fetch(`/api/cameras/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        rtsp_url,
+        enabled: existing ? existing.enabled : true,
+        ai_modules
+      })
+    });
+  } else {
+    await fetch('/api/cameras', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, rtsp_url, enabled: true, ai_modules })
+    });
+  }
+  resetCamForm();
+  refreshState();
+}
+
+function startEditCamera(id) {
+  const cam = currentCameras.find(c => c.id === id);
+  if (!cam) return;
+  document.getElementById('editCamId').value = cam.id;
+  document.getElementById('camName').value = cam.name;
+  document.getElementById('camUrl').value = cam.rtsp_url;
+  setSelectedAiModules(cam.ai_modules || ["anpr"]);
+  document.getElementById('saveCamBtn').innerText = "Update Camera";
+  document.getElementById('cancelEditBtn').style.display = "inline-block";
+}
+
+function resetCamForm() {
+  document.getElementById('editCamId').value = "";
+  document.getElementById('camName').value = "";
+  document.getElementById('camUrl').value = "";
+  setSelectedAiModules(["anpr"]);
+  document.getElementById('saveCamBtn').innerText = "+ Add Camera";
+  document.getElementById('cancelEditBtn').style.display = "none";
+}
+
+async function toggleCamera(id) {
+  await fetch(`/api/cameras/${id}/toggle`, { method: 'POST' });
+  if (focusedCamId === id) focusedCamId = null;
+  refreshState();
+}
+
+async function deleteCamera(id) {
+  await fetch(`/api/cameras/${id}`, { method: 'DELETE' });
+  if (focusedCamId === id) focusedCamId = null;
+  refreshState();
+}
+
+async function clearPlates() {
+  await fetch('/api/detections/clear', { method: 'POST' });
+  lastFeedSignature = "";
+  refreshState();
+}
+
+function renderVideoGrid(cameras) {
+  const enabledCams = cameras.filter(c => c.enabled !== false);
+  const visibleCams = focusedCamId ? enabledCams.filter(c => c.id === focusedCamId) : enabledCams;
+
+  document.getElementById('camCountBadge').innerText = `${enabledCams.length} Live Stream${enabledCams.length === 1 ? '' : 's'}`;
+
+  const sig = JSON.stringify(visibleCams.map(c => ({ id: c.id, name: c.name, url: c.rtsp_url, rois: c.rois, ai: c.ai_modules })))
+            + "|" + (focusedCamId || "") + "|" + (editingRoiCamId || "");
+  if (sig === lastGridSignature) return;
+  lastGridSignature = sig;
+
+  const grid = document.getElementById('videoGrid');
+  grid.className = visibleCams.length <= 1 ? 'video-grid single-focus' : 'video-grid';
+
+  if (!visibleCams.length) {
+    grid.innerHTML = `<div class="panel" style="text-align:center; color:#8b949e;">No active RTSP streams enabled. Add or enable a camera below.</div>`;
+    return;
+  }
+
+  grid.innerHTML = visibleCams.map(c => {
+    const isDrawing = editingRoiCamId === c.id;
+    const rois = c.rois || [];
+    const aiPills = (c.ai_modules || ["anpr"]).map(m => `<span class="ai-pill ${m}">${m}</span>`).join(' ');
+    return `
+      <div class="cam-tile">
+        <div class="cam-tile-header">
+          <span class="cam-tile-title">${c.name} ${aiPills}</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            ${isDrawing ? `
+              <input type="text" id="roiName-${c.id}" placeholder="Zone Name (e.g. Lane ${rois.length + 1})" style="width:145px; padding:3px 7px;" />
+              <button onclick="saveNewRoi('${c.id}')" style="padding:4px 8px;">Save Polygon</button>
+              <button class="sec" onclick="undoRoiPoint()" style="padding:4px 8px;">Undo</button>
+              <button class="sec" onclick="cancelRoiEdit()" style="padding:4px 8px;">Cancel</button>
+            ` : `
+              <button class="roi" onclick="startAddRoi('${c.id}')" style="padding:4px 8px;">+ Add Polygon ROI</button>
+              ${rois.length ? `<button class="danger" onclick="clearAllRois('${c.id}')" style="padding:4px 8px;">Clear All ROIs</button>` : ''}
+              ${focusedCamId
+                ? `<button class="sec" style="padding:4px 8px;" onclick="setFocusCam(null)">Grid View</button>`
+                : `<button class="sec" style="padding:4px 8px;" onclick="setFocusCam('${c.id}')">Expand</button>`}
+            `}
+          </div>
+        </div>
+        <div class="video-stage">
+          <img src="/video_feed/${c.id}?t=${Date.now()}" alt="${c.name}" />
+          <canvas id="canvas-${c.id}" class="roi-canvas ${isDrawing ? 'drawing' : ''}" onclick="onCanvasClick(event, '${c.id}')"></canvas>
+          <div class="roi-hint" style="display:${isDrawing ? 'block' : 'none'};">Click 3 or more points around your zone on the video, enter a zone name, and click Save Polygon.</div>
+        </div>
+        <div class="roi-chips">
+          ${rois.length
+            ? rois.map(r => `<span class="roi-chip">${r.name} <span class="x" title="Delete Zone" onclick="deleteSingleRoi('${c.id}', '${r.id}')">×</span></span>`).join('')
+            : `<span style="font-size:11px; color:#6e7681;">Mode: Full Frame Detection (click "+ Add Polygon ROI" to restrict detection zone)</span>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (editingRoiCamId) {
+    setTimeout(redrawActiveCanvas, 50);
+  }
+}
+
+function renderFeed() {
+  filteredDetections = activeFeedFilter === "all"
+    ? currentDetections
+    : currentDetections.filter(d => (d.ai_type || "anpr") === activeFeedFilter);
+
+  const feedSig = activeFeedFilter + "|" + JSON.stringify(filteredDetections.map(d => d.plate_url));
+  if (feedSig === lastFeedSignature) return;
+  lastFeedSignature = feedSig;
+
+  const feedContainer = document.getElementById('plateFeed');
+  if (!filteredDetections.length) {
+    feedContainer.innerHTML = `<div style="color:#8b949e; font-size:13px;">Waiting for AI detections...</div>`;
+    return;
+  }
+
+  feedContainer.innerHTML = filteredDetections.map((d, idx) => {
+    const aiType = (d.ai_type || "anpr").toLowerCase();
+    const isViolation = d.alert_level === "violation";
+    return `
+      <div class="plate-card ${isViolation ? 'violation' : ''}">
+        <div class="dual-thumbs">
+          <div class="thumb-wrap" onclick="openInspectModal(${idx})" title="Click to zoom & watch live annotated video clip">
+            <img src="${d.vehicle_url}" alt="Context" />
+            <span class="thumb-tag">Context</span>
+          </div>
+          <div class="thumb-wrap" onclick="openInspectModal(${idx})" title="Click to zoom & watch live annotated video clip">
+            <img src="${d.plate_url}" alt="${d.text}" />
+            <span class="thumb-tag">Crop • 🎬 Clip</span>
+          </div>
+        </div>
+        <div class="card-footer">
+          <div>
+            <span class="ai-pill ${aiType}">${aiType.toUpperCase()}</span>
+            <div class="plate-num ${isViolation ? 'violation' : ''}">${d.text}</div>
+          </div>
+          <div style="text-align:right;">
+            <div><span class="cam-badge">${d.camera}</span> <span class="zone-badge">${d.zone || 'Full'}</span></div>
+            <div class="plate-sub">Conf: <strong>${d.conf}%</strong> • ${d.time}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function refreshState() {
+  try {
+    const res = await fetch('/api/state');
+    const data = await res.json();
+    const cfg = data.config;
+    currentCameras = cfg.cameras || [];
+    currentDetections = data.detections || [];
+
+    renderVideoGrid(currentCameras);
+
+    if (!sliderDirty) {
+      const pct = Math.round((cfg.confidence_threshold || 0.75) * 100);
+      document.getElementById('confSlider').value = pct;
+      document.getElementById('confVal').innerText = pct + '%';
+    }
+
+    const camContainer = document.getElementById('cameraList');
+    camContainer.innerHTML = currentCameras.map(c => {
+      const isEnabled = c.enabled !== false;
+      const roiCount = (c.rois || []).length;
+      const aiBadges = (c.ai_modules || ["anpr"]).map(m => `<span class="ai-pill ${m}">${m}</span>`).join('');
+      return `
+        <div class="cam-item ${isEnabled ? 'enabled' : 'disabled'}">
+          <div class="cam-meta">
+            <div class="cam-name">
+              <span>${c.name}</span>
+              ${aiBadges}
+              ${isEnabled ? '<span style="color:#00e599;font-size:11px;">● LIVE</span>' : '<span style="color:#8b949e;font-size:11px;">○ PAUSED</span>'}
+              ${roiCount ? `<span style="color:#ffd700;font-size:11px;"> • ${roiCount} ROI${roiCount > 1 ? 's' : ''}</span>` : ''}
+            </div>
+            <div class="cam-url">${c.rtsp_url}</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button class="${isEnabled ? 'warn' : ''}" onclick="toggleCamera('${c.id}')">${isEnabled ? 'Pause' : 'Start'}</button>
+            <button class="sec" onclick="startEditCamera('${c.id}')">Edit</button>
+            <button class="danger" onclick="deleteCamera('${c.id}')">Del</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    renderFeed();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+setInterval(refreshState, 1200);
+refreshState();
+loadFaces();
