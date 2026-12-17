@@ -7,6 +7,20 @@ from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_subject_and_context
 
 
+# Expands user-friendly custom names into strong CLIP/YOLO-World visual prompts,
+# then maps detections back to the user's clean label.
+WORLD_SYNONYMS = {
+    "dustbin": ["trash can", "garbage bin", "plastic waste bin", "dustbin"],
+    "scooter": ["motor scooter", "moped", "scooter"],
+    "bag": ["backpack", "handbag", "tote bag", "bag"],
+    "luggage": ["suitcase", "luggage bag"],
+    "fridge": ["refrigerator", "fridge"],
+    "crate": ["plastic crate", "milk crate", "storage crate"],
+    "camera": ["cctv camera", "security camera", "camera"],
+    "stand": ["display stand", "metal stand", "rack"],
+}
+
+
 class ObjectDetectionEngine(BaseAIEngine):
     """Real-time Object Detection supporting all COCO classes + custom open-vocabulary classes."""
 
@@ -25,6 +39,18 @@ class ObjectDetectionEngine(BaseAIEngine):
 
         self.world_model = None
         self._world_classes: tuple[str, ...] = ()
+
+    @staticmethod
+    def _expand_world_prompts(requested: list[str]) -> tuple[list[str], dict[str, str]]:
+        prompts = []
+        reverse_map = {}
+        for req in requested:
+            syns = WORLD_SYNONYMS.get(req, [req])
+            for s in syns:
+                if s not in reverse_map:
+                    prompts.append(s)
+                    reverse_map[s] = req
+        return prompts, reverse_map
 
     def _get_world_model(self, classes: list[str]):
         if self.world_model is None:
@@ -47,11 +73,13 @@ class ObjectDetectionEngine(BaseAIEngine):
         use_world = bool(requested and any(c not in self.coco_names for c in requested))
 
         eff_thresh = conf_thresh
+        reverse_map = {}
 
         with self.lock:
             if use_world:
                 try:
-                    model = self._get_world_model(requested)
+                    prompts, reverse_map = self._expand_world_prompts(requested)
+                    model = self._get_world_model(prompts)
                     results = model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
                 except Exception as exc:
                     print(f"[OBJECT] YOLO-World error ({exc}); using COCO model.")
@@ -70,7 +98,8 @@ class ObjectDetectionEngine(BaseAIEngine):
                 if conf < eff_thresh:
                     continue
                 cls_id = int(box.cls[0])
-                cls_name = str(names.get(cls_id, cls_id))
+                raw_name = str(names.get(cls_id, cls_id))
+                cls_name = reverse_map.get(raw_name.lower(), raw_name) if use_world else raw_name
                 if allowed and not use_world and cls_name.lower() not in allowed:
                     continue
                 x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
