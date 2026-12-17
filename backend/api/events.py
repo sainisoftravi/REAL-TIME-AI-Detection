@@ -8,10 +8,15 @@ def create_events_router(manager):
     @r.get("/state")
     def get_state():
         with manager.state_lock:
+            live_counts = {
+                cam_id: getattr(w, "live_counts", {})
+                for cam_id, w in manager.workers.items()
+            }
             return {
                 "config": manager.cfg,
                 "detections": list(manager.recent_events),
                 "active_workers": list(manager.workers.keys()),
+                "live_counts": live_counts,
             }
 
     @r.post("/settings")

@@ -26,6 +26,9 @@ class CameraWorker:
         self.tracker = EventTrackManager(max_dist=180.0, exit_timeout=1.0)
         self.reader = LatestFrameReader(self.rtsp_url)
         self.clip_buffer = ClipBuffer(buffer_seconds=6.5, maxlen=220)
+        self.live_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}
+        self._recent_draw_boxes = []
+        self._recent_draw_ts = 0.0
 
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -99,6 +102,9 @@ class CameraWorker:
                 for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh):
                     all_detections.append((engine, item, "Full Frame", None))
 
+            frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}
+            drawn_this_frame = []
+
             for engine, item, zone_name, poly_pts in all_detections:
                 x1, y1, x2, y2 = item.bbox
                 x1, y1 = max(0, x1), max(0, y1)
@@ -109,30 +115,70 @@ class CameraWorker:
                     if cv2.pointPolygonTest(poly_pts, (cx, cy), False) < 0:
                         continue
 
-                cv2.rectangle(frame, (x1, y1), (x2, y2), item.color, 2)
+                drawn_this_frame.append((x1, y1, x2, y2, item.color, item.ai_type, item.label, item.confidence))
 
-                if item.label:
-                    tag_prefix = item.ai_type.upper()
-                    label = f"[{tag_prefix}] {item.label} ({item.confidence:.0%})"
+                if item.ai_type == "count":
+                    lbl_up = item.label.upper()
+                    if lbl_up.startswith("PERSON"):
+                        frame_counts["people"] += 1
+                    elif lbl_up.startswith("CAR"):
+                        frame_counts["cars"] += 1
+                        frame_counts["vehicles"] += 1
+                    elif lbl_up.startswith("BIKE"):
+                        frame_counts["bikes"] += 1
+                        frame_counts["vehicles"] += 1
+                    elif lbl_up.startswith("BUS"):
+                        frame_counts["buses"] += 1
+                        frame_counts["vehicles"] += 1
+                    elif lbl_up.startswith("TRUCK"):
+                        frame_counts["trucks"] += 1
+                        frame_counts["vehicles"] += 1
+                    elif lbl_up.startswith("BICYCLE"):
+                        frame_counts["bicycles"] += 1
+                        frame_counts["vehicles"] += 1
+
+                if item.label and item.should_record:
+                    detail_crop, context_crop = engine.extract_captures(clean_frame, item)
+                    self.tracker.update(
+                        ai_type=item.ai_type,
+                        bbox=(x1, y1, x2, y2),
+                        label=item.label,
+                        conf=item.confidence,
+                        detail_crop=detail_crop,
+                        context_crop=context_crop,
+                        zone_name=zone_name,
+                        alert_level=item.alert_level,
+                        frame_ts=start_t,
+                    )
+
+            self.live_counts = frame_counts
+
+            # Smooth box rendering: hold last boxes for up to 0.35s to prevent frame-to-frame flicker
+            now_draw = time.time()
+            if drawn_this_frame:
+                self._recent_draw_boxes = drawn_this_frame
+                self._recent_draw_ts = now_draw
+            elif (now_draw - self._recent_draw_ts) <= 0.35:
+                drawn_this_frame = self._recent_draw_boxes
+
+            for x1, y1, x2, y2, color, ai_type, lbl_txt, conf_val in drawn_this_frame:
+                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+                if lbl_txt:
+                    label = f"[{ai_type.upper()}] {lbl_txt} ({conf_val:.0%})"
                     lbl_y1 = min(h - 26, y2 + 4)
                     lbl_y2 = min(h, y2 + 30)
                     lbl_x2 = min(w, x1 + max(120, len(label) * 12))
-                    cv2.rectangle(frame, (x1, lbl_y1), (lbl_x2, lbl_y2), item.color, -1)
-                    cv2.putText(frame, label, (x1 + 4, lbl_y2 - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (0, 0, 0), 2)
+                    cv2.rectangle(frame, (x1, lbl_y1), (lbl_x2, lbl_y2), color, -1)
+                    cv2.putText(frame, label, (x1 + 4, lbl_y2 - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 0, 0), 2)
 
-                    if item.should_record:
-                        detail_crop, context_crop = engine.extract_captures(clean_frame, item)
-                        self.tracker.update(
-                            ai_type=item.ai_type,
-                            bbox=(x1, y1, x2, y2),
-                            label=item.label,
-                            conf=item.confidence,
-                            detail_crop=detail_crop,
-                            context_crop=context_crop,
-                            zone_name=zone_name,
-                            alert_level=item.alert_level,
-                            frame_ts=start_t,
-                        )
+            if "count" in (self.ai_modules or []):
+                c = self.live_counts
+                count_hud = (
+                    f"COUNT | People: {c['people']} | Vehicles: {c['vehicles']} "
+                    f"(Cars:{c['cars']} Bikes:{c['bikes']} Bus:{c['buses']} Truck:{c['trucks']})"
+                )
+                cv2.rectangle(frame, (14, 48), (min(w - 14, 24 + len(count_hud) * 12), 82), (16, 20, 28), -1)
+                cv2.putText(frame, count_hud, (22, 71), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 230, 160), 2)
 
             fps = 1.0 / max(time.time() - start_t, 1e-5)
             roi_tag = f"{len(polygons)} ROI" if polygons else "FULL"

@@ -302,6 +302,7 @@ function renderVideoGrid(cameras) {
             ? rois.map(r => `<span class="roi-chip">${r.name} <span class="x" title="Delete Zone" onclick="deleteSingleRoi('${c.id}', '${r.id}')">×</span></span>`).join('')
             : `<span style="font-size:11px; color:#6e7681;">Mode: Full Frame Detection (click "+ Add Polygon ROI" to restrict detection zone)</span>`}
         </div>
+        ${(c.ai_modules || []).includes("count") ? `<div class="live-count-bar" id="countBar-${c.id}">Live Count: People: 0 • Vehicles: 0</div>` : ''}
       </div>
     `;
   }).join('');
@@ -365,6 +366,19 @@ async function refreshState() {
     currentDetections = data.detections || [];
 
     renderVideoGrid(currentCameras);
+
+    const liveCounts = data.live_counts || {};
+    currentCameras.forEach(c => {
+      const bar = document.getElementById(`countBar-${c.id}`);
+      if (bar) {
+        const lc = liveCounts[c.id] || {};
+        bar.innerHTML = `
+          <span>People: <strong style="color:#58a6ff;">${lc.people || 0}</strong></span>
+          <span>Vehicles: <strong style="color:#00e599;">${lc.vehicles || 0}</strong></span>
+          <span style="color:#8b949e; font-weight:400;">(Cars: ${lc.cars || 0} • Bikes: ${lc.bikes || 0} • Bus: ${lc.buses || 0} • Truck: ${lc.trucks || 0} • Bicycle: ${lc.bicycles || 0})</span>
+        `;
+      }
+    });
 
     if (!sliderDirty) {
       const pct = Math.round((cfg.confidence_threshold || 0.75) * 100);

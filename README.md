@@ -17,6 +17,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **PPE Detection:** Selective per-camera monitoring for **Helmet**, **Jacket / Vest** (with HSV high-visibility neon/orange verification to prevent casual sweater/jacket false positives), **Gloves**, **Shoes / Boots**, and **Mask**.
   - **Object Detection:** Searchable & selectable list of **all 80 COCO objects** (`yolo11s.pt` at `imgsz=960`) plus **custom objects** (`dustbin`, `scooter`, `crate`, `camera`, `bag`, `luggage`, `stand`, `fridge`, etc.) via YOLO-World.
   - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
+  - **People & Vehicle Counting (`count`):** Real-time counting of `People` and `Vehicles` (`Cars`, `Bikes`, `Buses`, `Trucks`, `Bicycles`) with numbered boxes, on-video HUD counter, and live UI counter bar.
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
 - **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, and strict global confidence threshold (`20%–98%`) enforced across all AI engines.

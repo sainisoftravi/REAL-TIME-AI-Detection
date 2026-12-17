@@ -24,6 +24,9 @@ class AIRegistry:
                 elif ai_type == "fr":
                     from backend.ai_engines.fr_engine import FaceRecognitionEngine
                     self._engines[ai_type] = FaceRecognitionEngine()
+                elif ai_type == "count":
+                    from backend.ai_engines.counting_engine import CountingEngine
+                    self._engines[ai_type] = CountingEngine()
                 else:
                     raise ValueError(f"Unknown AI module: {ai_type}")
             return self._engines[ai_type]
