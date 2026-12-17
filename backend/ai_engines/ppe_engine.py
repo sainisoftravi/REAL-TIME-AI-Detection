@@ -1,4 +1,6 @@
 import os
+import cv2
+import numpy as np
 import torch
 from ultralytics import YOLO, YOLOWorld
 
@@ -8,33 +10,53 @@ from backend.core.roi_utils import extract_subject_and_context
 
 VIOLATION_KEYWORDS = ("no-", "no_", "missing", "without", "violation", "bare")
 
-# Maps UI PPE selections to zero-shot prompts and custom-model class aliases
+# Specific industrial prompts to avoid matching casual sweaters/winter jackets
 PPE_CLASS_MAP = {
     "helmet": {
-        "prompts": ["safety helmet", "hard hat", "person without helmet"],
+        "prompts": ["industrial hard hat safety helmet", "person without hard hat"],
         "aliases": ("helmet", "hardhat", "hard-hat", "hard hat"),
     },
     "jacket": {
-        "prompts": ["safety vest", "high visibility jacket", "person without safety vest"],
+        "prompts": ["high-visibility reflective safety vest", "person without safety vest"],
         "aliases": ("jacket", "vest", "safety-vest", "safety vest", "hi-vis"),
     },
     "gloves": {
-        "prompts": ["safety gloves", "work gloves", "bare hands"],
+        "prompts": ["industrial safety work gloves", "bare hands"],
         "aliases": ("glove", "gloves"),
     },
     "shoes": {
-        "prompts": ["safety boots", "safety shoes", "work boots"],
+        "prompts": ["industrial safety boots", "safety shoes"],
         "aliases": ("shoe", "shoes", "boot", "boots", "footwear"),
     },
     "mask": {
-        "prompts": ["face mask", "respirator mask"],
+        "prompts": ["industrial respirator face mask", "safety goggles"],
         "aliases": ("mask", "respirator", "goggles"),
     },
 }
 
 
+def _is_hivis_vest(img, x1: int, y1: int, x2: int, y2: int) -> bool:
+    """
+    Verifies a detected safety vest/jacket actually contains high-visibility neon
+    yellow/lime or safety-orange pixels, filtering out plain sweaters and winter jackets.
+    """
+    crop = img[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
+    if crop is None or crop.size == 0 or crop.shape[0] < 12 or crop.shape[1] < 12:
+        return False
+
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+
+    # Neon yellow / lime-green safety vest (H: 18..42) or safety orange vest (H: 3..18)
+    neon_yellow = (h >= 18) & (h <= 42) & (s >= 100) & (v >= 120)
+    safety_orange = (h >= 3) & (h < 18) & (s >= 120) & (v >= 120)
+    hivis_ratio = float(np.count_nonzero(neon_yellow | safety_orange)) / float(crop.shape[0] * crop.shape[1])
+
+    return hivis_ratio >= 0.12
+
+
 class PPEEngine(BaseAIEngine):
-    """Real-time Selective PPE Detection (Helmet, Jacket/Vest, Gloves, Shoes, Mask)."""
+    """Real-time Selective PPE Detection (Helmet, Hi-Vis Vest, Gloves, Shoes, Mask)."""
 
     ai_type = "ppe"
 
@@ -57,8 +79,8 @@ class PPEEngine(BaseAIEngine):
                 self.is_world = True
                 self._sync_world_classes(DEFAULT_PPE_CLASSES)
             except Exception as exc:
-                fallback = os.path.join(MODELS_DIR, "yolo11n.pt")
-                fb_ref = fallback if os.path.exists(fallback) else "yolo11n.pt"
+                fallback = os.path.join(MODELS_DIR, "yolo11s.pt")
+                fb_ref = fallback if os.path.exists(fallback) else "yolo11s.pt"
                 print(f"[PPE] YOLO-World init failed ({exc}); falling back to {fb_ref}.")
                 self.model = YOLO(fb_ref)
 
@@ -94,7 +116,7 @@ class PPEEngine(BaseAIEngine):
 
         selected_keys = [k.lower() for k in (options.get("ppe_classes") or DEFAULT_PPE_CLASSES)]
         violations_only = bool(options.get("ppe_violations_only", False))
-        eff_thresh = min(conf_thresh, 0.28) if self.is_world else min(conf_thresh, 0.42)
+        eff_thresh = min(conf_thresh, 0.42) if self.is_world else min(conf_thresh, 0.45)
 
         with self.lock:
             if self.is_world:
@@ -113,10 +135,15 @@ class PPEEngine(BaseAIEngine):
                 if not self._matches_selected(cls_name, selected_keys):
                     continue
 
-                x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
-                x1, y1, x2, y2 = x1 + ox, y1 + oy, x2 + ox, y2 + oy
-
+                lx1, ly1, lx2, ly2 = [int(v) for v in box.xyxy[0].tolist()]
                 is_violation = any(k in cls_name.lower() for k in VIOLATION_KEYWORDS)
+
+                # Filter out casual sweaters/jackets falsely tagged as safety vest
+                if not is_violation and any(k in cls_name.lower() for k in ("vest", "jacket", "hi-vis")):
+                    if not _is_hivis_vest(img, lx1, ly1, lx2, ly2):
+                        continue
+
+                x1, y1, x2, y2 = lx1 + ox, ly1 + oy, lx2 + ox, ly2 + oy
                 color = (0, 60, 255) if is_violation else (0, 210, 120)
                 should_record = is_violation if violations_only else True
 

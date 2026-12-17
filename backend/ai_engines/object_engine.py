@@ -46,7 +46,7 @@ class ObjectDetectionEngine(BaseAIEngine):
         requested = [c.strip().lower() for c in raw_classes if c.strip()]
         use_world = bool(requested and any(c not in self.coco_names for c in requested))
 
-        eff_thresh = min(conf_thresh, 0.28) if use_world else min(conf_thresh, 0.42)
+        eff_thresh = min(conf_thresh, 0.28) if use_world else min(conf_thresh, 0.35)
 
         with self.lock:
             if use_world:
@@ -56,7 +56,7 @@ class ObjectDetectionEngine(BaseAIEngine):
                 except Exception as exc:
                     print(f"[OBJECT] YOLO-World error ({exc}); using COCO model.")
                     use_world = False
-                    eff_thresh = min(conf_thresh, 0.42)
+                    eff_thresh = min(conf_thresh, 0.35)
                     results = self.coco_model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
             else:
                 results = self.coco_model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
