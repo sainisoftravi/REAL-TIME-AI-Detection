@@ -132,7 +132,7 @@ log_info "Configuring Docker runtime for NVIDIA GPU passthrough..."
 $SUDO nvidia-ctk runtime configure --runtime=docker
 $SUDO systemctl restart docker
 
-# 6. Prepare persistent directories & .env
+# 6. Auto-detect Host CUDA Version & configure .env for matching Docker image + PyTorch
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "${SCRIPT_DIR}/data/captures" "${SCRIPT_DIR}/data/face_gallery" "${SCRIPT_DIR}/data/models"
 if [[ -f "${SCRIPT_DIR}/.env.example" && ! -f "${SCRIPT_DIR}/.env" ]]; then
@@ -140,10 +140,52 @@ if [[ -f "${SCRIPT_DIR}/.env.example" && ! -f "${SCRIPT_DIR}/.env" ]]; then
   log_ok "Created .env from .env.example"
 fi
 
+CUDA_BASE_IMAGE="nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04"
+TORCH_INDEX_URL="https://download.pytorch.org/whl/cu124"
+
+if command -v nvidia-smi &>/dev/null; then
+  HOST_CUDA=$(nvidia-smi | grep -oE 'CUDA Version:[[:space:]]*[0-9]+\.[0-9]+' | head -n1 | awk '{print $3}' || true)
+  if [[ -n "$HOST_CUDA" ]]; then
+    CUDA_MAJOR=${HOST_CUDA%%.*}
+    CUDA_MINOR=${HOST_CUDA##*.}
+    CUDA_NUM=$((CUDA_MAJOR * 100 + CUDA_MINOR))
+    log_info "Host driver supports up to CUDA ${HOST_CUDA}"
+
+    if [[ $CUDA_NUM -ge 1208 ]]; then
+      CUDA_BASE_IMAGE="nvidia/cuda:12.8.0-cudnn-runtime-ubuntu24.04"
+      TORCH_INDEX_URL="https://download.pytorch.org/whl/cu128"
+    elif [[ $CUDA_NUM -ge 1206 ]]; then
+      CUDA_BASE_IMAGE="nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04"
+      TORCH_INDEX_URL="https://download.pytorch.org/whl/cu126"
+    elif [[ $CUDA_NUM -ge 1204 ]]; then
+      CUDA_BASE_IMAGE="nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04"
+      TORCH_INDEX_URL="https://download.pytorch.org/whl/cu124"
+    elif [[ $CUDA_NUM -ge 1201 ]]; then
+      CUDA_BASE_IMAGE="nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04"
+      TORCH_INDEX_URL="https://download.pytorch.org/whl/cu121"
+    else
+      CUDA_BASE_IMAGE="nvidia/cuda:11.8.0-cudnn8-runtime-ubuntu22.04"
+      TORCH_INDEX_URL="https://download.pytorch.org/whl/cu118"
+    fi
+  fi
+fi
+
+log_ok "Selected CUDA Base Image: ${CUDA_BASE_IMAGE}"
+log_ok "Selected PyTorch Wheel:   ${TORCH_INDEX_URL}"
+
+touch "${SCRIPT_DIR}/.env"
+grep -vE '^(CUDA_BASE_IMAGE|TORCH_INDEX_URL)=' "${SCRIPT_DIR}/.env" > "${SCRIPT_DIR}/.env.tmp" || true
+{
+  cat "${SCRIPT_DIR}/.env.tmp"
+  echo "CUDA_BASE_IMAGE=${CUDA_BASE_IMAGE}"
+  echo "TORCH_INDEX_URL=${TORCH_INDEX_URL}"
+} > "${SCRIPT_DIR}/.env"
+rm -f "${SCRIPT_DIR}/.env.tmp"
+
 # 7. Verify GPU inside Docker (if reboot not pending)
 if [[ "${NEED_REBOOT:-0}" -eq 0 ]]; then
-  log_info "Verifying GPU visibility inside Docker..."
-  if $SUDO docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi &>/dev/null; then
+  log_info "Verifying GPU visibility inside Docker with ${CUDA_BASE_IMAGE}..."
+  if $SUDO docker run --rm --gpus all "${CUDA_BASE_IMAGE}" nvidia-smi &>/dev/null; then
     log_ok "Docker GPU passthrough verified!"
   else
     log_warn "Docker GPU test failed. You may need to reboot or check NVIDIA driver status."

@@ -1,14 +1,19 @@
-# Supports RTX 3060 (Ampere), RTX 4060 (Ada), and RTX 5080 (Blackwell)
-FROM nvidia/cuda:12.8.0-cudnn-runtime-ubuntu24.04
+# Dynamically matched to host driver CUDA version via setup_host.sh
+ARG CUDA_BASE_IMAGE=nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+FROM ${CUDA_BASE_IMAGE}
+
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     DATA_DIR=/app/data \
-    PORT=8090
+    PORT=8090 \
+    PATH="/opt/venv/bin:$PATH"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
+    python3-venv \
     python3-dev \
     build-essential \
     ffmpeg \
@@ -19,14 +24,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxrender1 \
     && rm -rf /var/lib/apt/lists/*
 
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir --upgrade pip
+
 WORKDIR /app
 
-# Install PyTorch with CUDA 12.8 support (required for RTX 5080 + compatible with 3060/4060)
-RUN pip3 install --no-cache-dir --break-system-packages \
-    torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# Install PyTorch matching host CUDA version
+RUN pip install --no-cache-dir torch torchvision --index-url ${TORCH_INDEX_URL}
 
 COPY requirements.txt .
-RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./backend/
 COPY frontend/ ./frontend/

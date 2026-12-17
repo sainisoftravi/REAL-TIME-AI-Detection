@@ -27,8 +27,8 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 
 | Path | Description |
 | :--- | :--- |
-| [setup_host.sh](setup_host.sh) | Host prerequisite checker/installer (Ubuntu 22–26 + RTX 3060/4060/5080) |
-| [Dockerfile](Dockerfile) | CUDA 12.8 + FFmpeg + Python 3 + PyTorch/ONNXRuntime-GPU image |
+| [setup_host.sh](setup_host.sh) | Host checker/installer (Ubuntu 22–26, RTX 3060/4060/5080) + auto CUDA version matching |
+| [Dockerfile](Dockerfile) | Dynamic CUDA (`CUDA_BASE_IMAGE` / `TORCH_INDEX_URL`) + FFmpeg + Python venv image |
 | [docker-compose.yml](docker-compose.yml) | Single-command GPU Docker deployment (`docker compose up -d --build`) |
 | [backend/main.py](backend/main.py) | FastAPI entrypoint & router wiring |
 | [backend/core/](backend/core/camera_worker.py) | RTSP reader, ROI polygon utils, event tracker, H.264 MP4 clip recorder |

@@ -11,6 +11,7 @@ Run the included host setup script once on your Ubuntu machine. It automatically
 - NVIDIA Driver (including `570-open` guidance for RTX 5080 Blackwell)
 - Docker Engine & Docker Compose v2 plugin
 - NVIDIA Container Toolkit (`nvidia-ctk runtime configure`)
+- **Auto-detects your host driver's CUDA version** (11.8 / 12.1 / 12.4 / 12.6 / 12.8) and writes the matching `CUDA_BASE_IMAGE` and `TORCH_INDEX_URL` to `.env` so you never hit `unsatisfied condition: cuda>=12.8`
 - Persistent `data/` directories and `.env`
 
 ```bash
