@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Multi-AI Real-Time Video Analytics (ANPR + PPE + Object + FR)</title>
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
@@ -22,7 +23,7 @@
         <h2>Global Confidence Threshold</h2>
         <div class="row" style="margin-bottom:0;">
           <label for="confSlider">Minimum Confidence:</label>
-          <input type="range" id="confSlider" min="30" max="98" value="75" oninput="document.getElementById('confVal').innerText = this.value + '%'" />
+          <input type="range" id="confSlider" min="20" max="98" value="75" oninput="document.getElementById('confVal').innerText = this.value + '%'" />
           <strong id="confVal" style="color:#00e599; min-width:44px;">75%</strong>
           <button onclick="saveConfidence()">Apply Confidence</button>
         </div>

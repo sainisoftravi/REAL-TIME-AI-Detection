@@ -116,7 +116,7 @@ class PPEEngine(BaseAIEngine):
 
         selected_keys = [k.lower() for k in (options.get("ppe_classes") or DEFAULT_PPE_CLASSES)]
         violations_only = bool(options.get("ppe_violations_only", False))
-        eff_thresh = min(conf_thresh, 0.42) if self.is_world else min(conf_thresh, 0.45)
+        eff_thresh = conf_thresh
 
         with self.lock:
             if self.is_world:

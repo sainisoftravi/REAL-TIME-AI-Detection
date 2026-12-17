@@ -124,7 +124,7 @@ class FaceRecognitionEngine(BaseAIEngine):
         items = []
         for f in faces:
             det_score = float(getattr(f, "det_score", 0.9))
-            if det_score < min(conf_thresh, 0.55):
+            if det_score < conf_thresh:
                 continue
             x1, y1, x2, y2 = [int(v) for v in f.bbox]
             if (x2 - x1) < 28 or (y2 - y1) < 28:

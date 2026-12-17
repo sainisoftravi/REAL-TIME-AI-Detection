@@ -19,7 +19,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
-- **Interactive Inspection Modal:** Pan/zoom captured images and play/download detection video clips.
+- **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, and strict global confidence threshold (`20%–98%`) enforced across all AI engines.
 
 ---
 
