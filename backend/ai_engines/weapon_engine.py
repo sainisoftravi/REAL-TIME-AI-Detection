@@ -99,9 +99,15 @@ class WeaponEngine(BaseAIEngine):
             world_name = os.environ.get("WORLD_MODEL_NAME", "yolov8m-worldv2.pt")
             world_path = os.path.join(MODELS_DIR, world_name)
             model_ref = world_path if os.path.exists(world_path) else world_name
-            print(f"[WEAPON] Loading YOLO-World ({model_ref}) on {self.device}...")
-            self.model = YOLOWorld(model_ref)
-            self.model.set_classes(list(WEAPON_PROMPTS.keys()))
+            try:
+                print(f"[WEAPON] Loading YOLO-World ({model_ref}) on {self.device}...")
+                self.model = YOLOWorld(model_ref)
+                self.model.set_classes(list(WEAPON_PROMPTS.keys()))
+            except Exception as exc:
+                print(f"[WEAPON] {model_ref} failed ({exc}); falling back to yolov8s-worldv2.pt...")
+                fb_path = os.path.join(MODELS_DIR, "yolov8s-worldv2.pt")
+                self.model = YOLOWorld(fb_path if os.path.exists(fb_path) else "yolov8s-worldv2.pt")
+                self.model.set_classes(list(WEAPON_PROMPTS.keys()))
             self.is_world = True
 
     @staticmethod

@@ -248,10 +248,16 @@ class CameraWorker:
 
             fps = 1.0 / max(time.time() - start_t, 1e-5)
             roi_tag = f"{len(polygons)} ROI" if polygons else "FULL"
-            loading_ais = [m.upper() for m in (self.ai_modules or []) if not self.manager.registry.is_loaded(m)]
+            failed_ais = [m.upper() for m in (self.ai_modules or []) if self.manager.registry.get_error(m)]
+            loading_ais = [
+                m.upper() for m in (self.ai_modules or [])
+                if not self.manager.registry.is_loaded(m) and not self.manager.registry.get_error(m)
+            ]
             ai_tag = "+".join(m.upper() for m in (self.ai_modules or [])) or "NONE"
             hud_text = f"{self.name} | {fps:.1f} FPS | {roi_tag} | AI: {ai_tag}"
-            if loading_ais:
+            if failed_ais:
+                hud_text += f" (ERROR: {','.join(failed_ais)} - check logs)"
+            elif loading_ais:
                 hud_text += f" (Loading {','.join(loading_ais)}...)"
             hud_scale = max(0.45, min(0.72, h / 950.0))
             hud_thick = 1 if h < 600 else 2
@@ -261,7 +267,7 @@ class CameraWorker:
                 (14, max(24, int(34 * (h / 720.0)))),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 hud_scale,
-                (0, 215, 255) if loading_ais else (0, 255, 0),
+                (0, 60, 255) if failed_ais else ((0, 215, 255) if loading_ais else (0, 255, 0)),
                 hud_thick,
                 cv2.LINE_AA,
             )
