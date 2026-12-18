@@ -37,7 +37,7 @@ RUN pip install --no-cache-dir torch torchvision --index-url ${TORCH_INDEX_URL}
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && \
     pip uninstall -y onnxruntime || true && \
-    pip install --no-cache-dir --force-reinstall "onnxruntime-gpu>=1.19.0" && \
+    pip install --no-cache-dir --force-reinstall "onnxruntime-gpu>=1.19.0,<1.23.0" && \
     pip install --no-cache-dir -U yt-dlp
 
 COPY backend/ ./backend/
