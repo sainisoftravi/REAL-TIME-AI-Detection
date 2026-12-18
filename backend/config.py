@@ -16,7 +16,7 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR, VIDEOS_DIR):
     os.makedirs(d, exist_ok=True)
 
-AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire", "weapon"]
+AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire", "weapon", "emotion", "behavior"]
 
 DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
 

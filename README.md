@@ -20,6 +20,8 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **People & Vehicle Counting (`count`):** Selective counting (`Person`, `Car`, `Bike`, `Bus`, `Truck`, `Bicycle`) with numbered boxes, on-video HUD counter, live UI counter bar, and automatic snapshot pictures + MP4 clips when counts change.
   - **Fire & Smoke Detection (`fire`):** Dedicated real-time `FIRE` (flame-core verified to prevent red truck/brick false positives) and `SMOKE` (plume + `YOLO-World`) detection with alert clips.
   - **Weapon Detection (`weapon`):** Dedicated detection for military & civilian weapons with type identification (`ASSAULT RIFLE (AK-47/AKM/INSAS/M4/TAVOR)`, `SNIPER RIFLE`, `MACHINE GUN / LMG`, `SUBMACHINE GUN (SMG/MP5)`, `HANDGUN / PISTOL`, `SHOTGUN`, `COMBAT KNIFE / DAGGER`, `KUKRI / MACHETE / SWORD`, `GRENADE (HAND/FRAG/SMOKE/FLASHBANG)`).
+  - **Emotion / Mood Recognition (`emotion`):** Real-time facial expression detection (`HAPPY`, `SAD`, `ANGRY`, `NEUTRAL`, `SURPRISE`, `FEAR`) using `InsightFace` + `HSEmotion ONNX`.
+  - **Behavior & Fight Instigator Detection (`behavior`):** Tracks groups of people via `yolo11s-pose.pt` + `ByteTrack`, detects sudden fighting/strikes, identifies **`INSTIGATOR: PERSON #X (STARTED FIRST)`** from a rolling 5s timeline, and saves pre-fight + fight MP4 clips.
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
 - **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, 1-click Picture/Clip downloads, automatic **Night (Low-Light) & Heavy-Light/Glare** frame normalization across all AI models, and independent confidence sliders.
@@ -41,6 +43,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 | [PLAN.md](PLAN.md) | Complete modular architecture & roadmap |
 | [PLAN_PPE_FR_OD_IMPROVEMENTS.md](PLAN_PPE_FR_OD_IMPROVEMENTS.md) | Multi-person tracking, FR clarity, & selective PPE plan |
 | [PLAN_FIRE_WEAPON.md](PLAN_FIRE_WEAPON.md) | Fire, Smoke & Multi-Type Weapon Detection plan |
+| [PLAN_BEHAVIOR_EMOTION_FIGHT.md](PLAN_BEHAVIOR_EMOTION_FIGHT.md) | Emotion (Mood) & Group Fight Instigator Detection plan |
 | [INSTALLATION.md](INSTALLATION.md) | Host setup & Docker deployment guide |
 
 ---

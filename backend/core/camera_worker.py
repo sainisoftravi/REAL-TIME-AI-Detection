@@ -256,8 +256,9 @@ class CameraWorker:
 
             for finalized in self.tracker.flush_completed():
                 video_path = self.manager.record_detection(self.cam_id, self.name, finalized)
-                clip_start = finalized["first_seen"] - 2.0
-                clip_end = finalized["last_seen"] + 1.2
+                lead = 3.5 if finalized.get("ai_type") == "behavior" else 2.0
+                clip_start = finalized["first_seen"] - lead
+                clip_end = finalized["last_seen"] + 1.5
                 self.clip_buffer.save_async(clip_start, clip_end, video_path)
 
     def stop(self):

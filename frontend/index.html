@@ -57,6 +57,8 @@
           <label><input type="checkbox" name="aiMod" value="count" onchange="toggleCountOptionsVisibility()" /> People &amp; Vehicle Count</label>
           <label><input type="checkbox" name="aiMod" value="fire" /> Fire &amp; Smoke</label>
           <label><input type="checkbox" name="aiMod" value="weapon" /> Weapon Detection</label>
+          <label><input type="checkbox" name="aiMod" value="emotion" /> Emotion (Mood)</label>
+          <label><input type="checkbox" name="aiMod" value="behavior" /> Behavior / Fight (Instigator)</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
           <strong style="color:#ff7b72;">PPE Compliance Rules (With / Without):</strong>
@@ -149,6 +151,8 @@
         <button class="sec" data-filter="count" onclick="setFeedFilter('count')">Count</button>
         <button class="sec" data-filter="fire" onclick="setFeedFilter('fire')">Fire</button>
         <button class="sec" data-filter="weapon" onclick="setFeedFilter('weapon')">Weapon</button>
+        <button class="sec" data-filter="emotion" onclick="setFeedFilter('emotion')">Emotion</button>
+        <button class="sec" data-filter="behavior" onclick="setFeedFilter('behavior')">Behavior/Fight</button>
       </div>
       <div class="feed-list" id="plateFeed"></div>
     </div>

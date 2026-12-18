@@ -36,6 +36,12 @@ class AIRegistry:
                 elif ai_type == "weapon":
                     from backend.ai_engines.weapon_engine import WeaponEngine
                     self._engines[ai_type] = WeaponEngine()
+                elif ai_type == "emotion":
+                    from backend.ai_engines.emotion_engine import EmotionEngine
+                    self._engines[ai_type] = EmotionEngine()
+                elif ai_type == "behavior":
+                    from backend.ai_engines.behavior_engine import BehaviorFightEngine
+                    self._engines[ai_type] = BehaviorFightEngine()
                 else:
                     raise ValueError(f"Unknown AI module: {ai_type}")
             return self._engines[ai_type]

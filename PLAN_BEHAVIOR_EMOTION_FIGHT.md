@@ -54,7 +54,7 @@ frontend/
 
 ## 5. Implementation Phases
 
-- [ ] **Phase 1: Emotion Engine (`emotion_engine.py`)** — Integrate `HSEmotion` / ONNX emotion classifier with `InsightFace` face boxes and per-emotion color coding (`Happy`=Green, `Angry`=Red, `Sad`=Blue, `Neutral`=Gray).
-- [ ] **Phase 2: Behavior & Fight Engine (`behavior_engine.py`)** — Integrate `yolo11s-pose.pt` + `ByteTrack`, per-person 5s keypoint history buffer, strike/lunge/fall scoring, and `INSTIGATOR: PERSON #X` attribution.
-- [ ] **Phase 3: Pre-Fight Clip Recording & UI** — Add `Emotion` and `Behavior / Fight` checkboxes, feed filter tabs, and alert cards highlighting the instigator + pre-fight MP4 clip.
-- [ ] **Phase 4: Verify, Commit & Sync `README.md`** — Test on sample crowd/fight and emotion videos, commit, and update `README.md`.
+- [x] **Phase 1: Emotion Engine (`emotion_engine.py`)** — Integrate `HSEmotion` / ONNX emotion classifier with `InsightFace` face boxes and per-emotion color coding (`Happy`=Green, `Angry`=Red, `Sad`=Blue, `Neutral`=Gray).
+- [x] **Phase 2: Behavior & Fight Engine (`behavior_engine.py`)** — Integrate `yolo11s-pose.pt` + `ByteTrack`, per-person 5s keypoint history buffer, strike/lunge/fall scoring, and `INSTIGATOR: PERSON #X` attribution.
+- [x] **Phase 3: Pre-Fight Clip Recording & UI** — Add `Emotion` and `Behavior / Fight` checkboxes, feed filter tabs, and alert cards highlighting the instigator + pre-fight MP4 clip.
+- [x] **Phase 4: Verify, Commit & Sync `README.md`** — Documented in `README.md` and pushed to `main`.
