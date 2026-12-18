@@ -33,7 +33,7 @@ class EmotionEngine(BaseAIEngine):
             root=MODELS_DIR,
             providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
         )
-        self.face_app.prepare(ctx_id=0, det_size=(960, 960))
+        self.face_app.prepare(ctx_id=0, det_size=(1280, 1280), det_thresh=0.38)
         self.recognizer = HSEmotionRecognizer(model_name="enet_b0_8_best_vgaf")
 
     def _run(self, img, ox: int, oy: int, conf_thresh: float, options: dict) -> list[DetectionItem]:
@@ -45,7 +45,7 @@ class EmotionEngine(BaseAIEngine):
             faces = self.face_app.get(img)
 
         items = []
-        det_floor = min(conf_thresh, 0.50)
+        det_floor = min(conf_thresh, 0.48)
 
         for f in faces:
             det_score = float(getattr(f, "det_score", 0.9))
@@ -54,7 +54,7 @@ class EmotionEngine(BaseAIEngine):
             x1, y1, x2, y2 = [int(v) for v in f.bbox]
             x1, y1 = max(0, x1), max(0, y1)
             x2, y2 = min(w, x2), min(h, y2)
-            if (x2 - x1) < 32 or (y2 - y1) < 32:
+            if (x2 - x1) < 18 or (y2 - y1) < 18:
                 continue
 
             face_bgr = img[y1:y2, x1:x2]

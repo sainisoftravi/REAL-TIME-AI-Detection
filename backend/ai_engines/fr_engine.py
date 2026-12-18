@@ -28,7 +28,7 @@ class FaceRecognitionEngine(BaseAIEngine):
             root=MODELS_DIR,
             providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
         )
-        self.app.prepare(ctx_id=0, det_size=(960, 960))
+        self.app.prepare(ctx_id=0, det_size=(1280, 1280), det_thresh=0.38)
         self._load_gallery()
 
     def _load_gallery(self):
@@ -121,13 +121,14 @@ class FaceRecognitionEngine(BaseAIEngine):
         with self.lock:
             faces = self.app.get(img)
 
+        det_floor = min(conf_thresh, 0.48)
         items = []
         for f in faces:
             det_score = float(getattr(f, "det_score", 0.9))
-            if det_score < conf_thresh:
+            if det_score < det_floor:
                 continue
             x1, y1, x2, y2 = [int(v) for v in f.bbox]
-            if (x2 - x1) < 28 or (y2 - y1) < 28:
+            if (x2 - x1) < 16 or (y2 - y1) < 16:
                 continue
             name, sim, matched = self._match(f.normed_embedding.astype(np.float32), fr_thresh)
             color = (255, 130, 80) if matched else (180, 180, 255)
