@@ -35,12 +35,12 @@ PPE_CLASS_MAP = {
         "negative_aliases": ("no-safety vest", "no-vest", "no-jacket"),
     },
     "gloves": {
-        "prompts": ["industrial safety work gloves"],
+        "prompts": ["safety gloves", "work gloves", "white work gloves"],
         "positive_aliases": ("glove", "gloves"),
         "negative_aliases": ("no-gloves", "bare hands"),
     },
     "shoes": {
-        "prompts": ["industrial safety boots", "safety shoes"],
+        "prompts": ["safety boots", "work boots", "safety shoes", "boots"],
         "positive_aliases": ("shoe", "shoes", "boot", "boots", "footwear"),
         "negative_aliases": ("no-shoes", "no-boots"),
     },
@@ -52,19 +52,19 @@ PPE_CLASS_MAP = {
 }
 
 
-def _is_hivis_vest(img, x1: int, y1: int, x2: int, y2: int) -> bool:
+def _is_hivis_vest(img, x1: int, y1: int, x2: int, y2: int, threshold: float = 0.08) -> bool:
     """Verifies a vest/jacket contains high-visibility neon yellow/lime or safety-orange pixels."""
     crop = img[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
-    if crop is None or crop.size == 0 or crop.shape[0] < 12 or crop.shape[1] < 12:
+    if crop is None or crop.size == 0 or crop.shape[0] < 10 or crop.shape[1] < 10:
         return False
 
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
     h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
 
-    neon_yellow = (h >= 18) & (h <= 42) & (s >= 100) & (v >= 120)
-    safety_orange = (h >= 3) & (h < 18) & (s >= 120) & (v >= 120)
+    neon_yellow = (h >= 16) & (h <= 46) & (s >= 70) & (v >= 100)
+    safety_orange = (h >= 2) & (h < 16) & (s >= 85) & (v >= 100)
     hivis_ratio = float(np.count_nonzero(neon_yellow | safety_orange)) / float(crop.shape[0] * crop.shape[1])
-    return hivis_ratio >= 0.12
+    return hivis_ratio >= threshold
 
 
 def _center_in_zone(item_box, zone_box) -> bool:
@@ -215,10 +215,13 @@ class PPEEngine(BaseAIEngine):
                     matched_boxes = [b for b in worn_items[key] if _center_in_zone(b[:4], zbox)]
                     has_item = len(matched_boxes) > 0
 
-                    # Fallback HSV check on torso if jacket model missed an obvious hi-vis vest
+                    # Fallback HSV check on inner torso so neon-yellow & orange vests are always detected
                     if not has_item and key == "jacket":
-                        tx1, ty1, tx2, ty2 = zones["jacket"]
-                        if _is_hivis_vest(img, tx1, ty1, tx2, ty2):
+                        tx1 = px1 + int(pw * 0.15)
+                        tx2 = px2 - int(pw * 0.15)
+                        ty1 = py1 + int(ph * 0.18)
+                        ty2 = py1 + int(ph * 0.56)
+                        if _is_hivis_vest(img, tx1, ty1, tx2, ty2, threshold=0.08):
                             has_item = True
 
                     if has_item and matched_boxes:
@@ -251,11 +254,11 @@ class PPEEngine(BaseAIEngine):
         return items
 
     def infer_roi(self, roi_crop, offset: tuple[int, int], conf_thresh: float, options: dict) -> list[DetectionItem]:
-        imgsz = 960 if (roi_crop is not None and max(roi_crop.shape[:2]) > 720) else 640
+        imgsz = 1280 if (roi_crop is not None and max(roi_crop.shape[:2]) > 720) else 640
         return self._run(roi_crop, offset[0], offset[1], conf_thresh, options, imgsz=imgsz)
 
     def infer_full(self, frame, conf_thresh: float, options: dict) -> list[DetectionItem]:
-        return self._run(frame, 0, 0, conf_thresh, options, imgsz=960)
+        return self._run(frame, 0, 0, conf_thresh, options, imgsz=1280)
 
     def extract_captures(self, clean_frame, item: DetectionItem):
         return extract_subject_and_context(clean_frame, item.bbox, f"PPE: {item.label}", item.confidence, item.color)
