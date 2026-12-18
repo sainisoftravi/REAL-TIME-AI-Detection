@@ -6,13 +6,19 @@ from backend.config import MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_subject_and_context
 
+# Specific prompts ordered so firearms/rifles/AK-47s match strongly and are not hijacked by "axe"
 WEAPON_PROMPTS = {
+    "ak47": "ASSAULT RIFLE / AK-47",
+    "assault rifle": "ASSAULT RIFLE / AK-47",
+    "rifle": "RIFLE / GUN",
+    "carbine": "RIFLE / GUN",
+    "sniper rifle": "RIFLE / GUN",
+    "machine gun": "MACHINE GUN",
+    "gun": "GUN / FIREARM",
+    "firearm": "GUN / FIREARM",
     "handgun": "HANDGUN / PISTOL",
     "pistol": "HANDGUN / PISTOL",
     "revolver": "HANDGUN / PISTOL",
-    "rifle": "RIFLE",
-    "assault rifle": "RIFLE",
-    "machine gun": "RIFLE",
     "shotgun": "SHOTGUN",
     "knife": "KNIFE",
     "combat knife": "KNIFE",
@@ -20,12 +26,13 @@ WEAPON_PROMPTS = {
     "machete": "MACHETE / SWORD",
     "sword": "MACHETE / SWORD",
     "baseball bat": "BAT / CLUB",
-    "axe": "AXE",
+    "woodcutting axe": "AXE",
+    "hatchet": "AXE",
 }
 
 
 class WeaponEngine(BaseAIEngine):
-    """Real-time Multi-Type Weapon Detection (Handgun, Rifle, Shotgun, Knife, Machete, Bat, Axe)."""
+    """Real-time Multi-Type Weapon Detection (AK-47, Rifle, Handgun, Shotgun, Knife, Machete, Bat, Axe)."""
 
     ai_type = "weapon"
 
