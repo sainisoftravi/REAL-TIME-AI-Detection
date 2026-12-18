@@ -6,33 +6,38 @@ from backend.config import MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_subject_and_context
 
-# Specific prompts ordered so firearms/rifles/AK-47s match strongly and are not hijacked by "axe"
+# Specific prompts covering Indian/International military & civilian weapons
 WEAPON_PROMPTS = {
-    "ak47": "ASSAULT RIFLE / AK-47",
-    "assault rifle": "ASSAULT RIFLE / AK-47",
-    "rifle": "RIFLE / GUN",
-    "carbine": "RIFLE / GUN",
-    "sniper rifle": "RIFLE / GUN",
-    "machine gun": "MACHINE GUN",
+    "AK-47 assault rifle": "ASSAULT RIFLE (AK-47/AKM)",
+    "AKM rifle": "ASSAULT RIFLE (AK-47/AKM)",
+    "INSAS rifle": "ASSAULT RIFLE (INSAS)",
+    "M4A1 carbine": "CARBINE / ASSAULT RIFLE (M4/AR-15)",
+    "Tavor bullpup rifle": "BULLPUP RIFLE (TAVOR)",
+    "military assault rifle": "ASSAULT RIFLE",
+    "rifle": "RIFLE",
+    "sniper rifle": "SNIPER RIFLE",
+    "machine gun": "MACHINE GUN / LMG",
+    "light machine gun": "MACHINE GUN / LMG",
+    "submachine gun": "SUBMACHINE GUN (SMG)",
+    "MP5 submachine gun": "SUBMACHINE GUN (MP5)",
+    "shotgun": "SHOTGUN",
+    "handgun pistol": "HANDGUN / PISTOL",
+    "glock pistol": "HANDGUN / PISTOL",
+    "revolver": "HANDGUN / REVOLVER",
     "gun": "GUN / FIREARM",
     "firearm": "GUN / FIREARM",
-    "handgun": "HANDGUN / PISTOL",
-    "pistol": "HANDGUN / PISTOL",
-    "revolver": "HANDGUN / PISTOL",
-    "shotgun": "SHOTGUN",
-    "knife": "KNIFE",
-    "combat knife": "KNIFE",
-    "dagger": "KNIFE",
+    "combat knife": "COMBAT KNIFE",
+    "hunting knife": "COMBAT KNIFE",
+    "dagger": "DAGGER / KNIFE",
+    "kukri knife": "KUKRI / MACHETE",
     "machete": "MACHETE / SWORD",
-    "sword": "MACHETE / SWORD",
-    "baseball bat": "BAT / CLUB",
-    "woodcutting axe": "AXE",
-    "hatchet": "AXE",
+    "sword": "SWORD",
+    "bayonet": "BAYONET / KNIFE",
 }
 
 
 class WeaponEngine(BaseAIEngine):
-    """Real-time Multi-Type Weapon Detection (AK-47, Rifle, Handgun, Shotgun, Knife, Machete, Bat, Axe)."""
+    """Real-time Multi-Type Weapon Detection (Assault Rifles, Snipers, LMGs, SMGs, Pistols, Shotguns, Combat Knives)."""
 
     ai_type = "weapon"
 
@@ -56,10 +61,11 @@ class WeaponEngine(BaseAIEngine):
     @staticmethod
     def _format_label(raw_name: str) -> str:
         lower = raw_name.lower()
-        if lower in WEAPON_PROMPTS:
-            return WEAPON_PROMPTS[lower]
         for key, label in WEAPON_PROMPTS.items():
-            if key in lower:
+            if key.lower() == lower:
+                return label
+        for key, label in WEAPON_PROMPTS.items():
+            if key.lower() in lower:
                 return label
         return raw_name.upper()
 
