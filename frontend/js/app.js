@@ -253,8 +253,43 @@ function resetCamForm() {
   setSelectedPpeOptions({});
   setSelectedObjectOptions({});
   setSelectedCountOptions({});
-  document.getElementById('saveCamBtn').innerText = "+ Add Camera";
+  document.getElementById('saveCamBtn').innerText = "+ Add URL Source";
   document.getElementById('cancelEditBtn').style.display = "none";
+}
+
+async function uploadVideoSource() {
+  const fileInput = document.getElementById('videoFileInput');
+  if (!fileInput || !fileInput.files.length) {
+    return alert("Please select a video file (.mp4, .avi, .mkv, .mov) first.");
+  }
+  const btn = document.getElementById('uploadVideoBtn');
+  const origText = btn.innerText;
+  btn.disabled = true;
+  btn.innerText = "Uploading...";
+
+  try {
+    const name = document.getElementById('camName').value.trim();
+    const ai_modules = getSelectedAiModules();
+    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions());
+
+    const fd = new FormData();
+    fd.append('name', name);
+    fd.append('ai_modules', JSON.stringify(ai_modules));
+    fd.append('ai_options', JSON.stringify(combinedOpts));
+    fd.append('file', fileInput.files[0]);
+
+    const res = await fetch('/api/cameras/upload_video', { method: 'POST', body: fd });
+    if (!res.ok) {
+      const err = await res.json();
+      return alert(err.detail || "Video upload failed");
+    }
+    fileInput.value = "";
+    resetCamForm();
+    refreshState();
+  } finally {
+    btn.disabled = false;
+    btn.innerText = origText;
+  }
 }
 
 async function toggleCamera(id) {

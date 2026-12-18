@@ -30,13 +30,18 @@
       </div>
 
       <div class="panel">
-        <h2>Manage RTSP Cameras &amp; Per-Stream AI Selection</h2>
+        <h2>Manage Video Sources (RTSP / YouTube / Video URL / File Upload)</h2>
         <div class="row">
           <input type="hidden" id="editCamId" value="" />
-          <input type="text" id="camName" placeholder="Camera Name (e.g. Gate 1)" style="width:180px;" />
-          <input type="text" id="camUrl" placeholder="rtsp://user:pass@ip:554/stream" style="flex:1; min-width:240px;" />
-          <button id="saveCamBtn" onclick="saveCamera()">+ Add Camera</button>
+          <input type="text" id="camName" placeholder="Source Name (e.g. Gate 1 / Test Video)" style="width:190px;" />
+          <input type="text" id="camUrl" placeholder="rtsp://... or YouTube URL (https://youtu.be/...) or .mp4 URL" style="flex:1; min-width:240px;" />
+          <button id="saveCamBtn" onclick="saveCamera()">+ Add URL Source</button>
           <button class="sec" id="cancelEditBtn" style="display:none;" onclick="resetCamForm()">Cancel</button>
+        </div>
+        <div class="row" style="background:#0d1117; padding:8px 12px; border-radius:6px; border:1px solid #30363d;">
+          <strong style="font-size:12px; color:#58a6ff;">Or Attach Video File:</strong>
+          <input type="file" id="videoFileInput" accept="video/*,.mp4,.avi,.mkv,.mov,.webm" style="flex:1; min-width:200px;" />
+          <button class="roi" id="uploadVideoBtn" onclick="uploadVideoSource()">⬆ Upload Video &amp; Run AI</button>
         </div>
         <div class="ai-selector">
           <strong style="color:#8b949e;">Select AI Modules for this RTSP:</strong>

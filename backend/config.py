@@ -10,9 +10,10 @@ DATA_DIR = os.environ.get("DATA_DIR", os.path.abspath(os.path.join(os.path.dirna
 SAVE_DIR = os.path.join(DATA_DIR, "captures")
 FACE_DIR = os.path.join(DATA_DIR, "face_gallery")
 MODELS_DIR = os.path.join(DATA_DIR, "models")
+VIDEOS_DIR = os.path.join(DATA_DIR, "videos")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 
-for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR):
+for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR, VIDEOS_DIR):
     os.makedirs(d, exist_ok=True)
 
 AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count"]
