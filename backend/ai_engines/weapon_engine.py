@@ -68,7 +68,16 @@ class WeaponEngine(BaseAIEngine):
             return []
 
         with self.lock:
-            results = self.model.predict(img, conf=conf_thresh, imgsz=imgsz, device=self.device, verbose=False)
+            results = self.model.predict(
+                img,
+                conf=conf_thresh,
+                iou=0.45,
+                max_det=50,
+                agnostic_nms=True,
+                imgsz=imgsz,
+                device=self.device,
+                verbose=False,
+            )
 
         items = []
         for r in results:
@@ -96,11 +105,11 @@ class WeaponEngine(BaseAIEngine):
         return items
 
     def infer_roi(self, roi_crop, offset: tuple[int, int], conf_thresh: float, options: dict) -> list[DetectionItem]:
-        imgsz = 960 if (roi_crop is not None and max(roi_crop.shape[:2]) > 720) else 640
+        imgsz = 1280 if (roi_crop is not None and max(roi_crop.shape[:2]) > 720) else 640
         return self._run(roi_crop, offset[0], offset[1], conf_thresh, options, imgsz=imgsz)
 
     def infer_full(self, frame, conf_thresh: float, options: dict) -> list[DetectionItem]:
-        return self._run(frame, 0, 0, conf_thresh, options, imgsz=960)
+        return self._run(frame, 0, 0, conf_thresh, options, imgsz=1280)
 
     def extract_captures(self, clean_frame, item: DetectionItem):
         return extract_subject_and_context(clean_frame, item.bbox, f"WEAPON: {item.label}", item.confidence, item.color)
