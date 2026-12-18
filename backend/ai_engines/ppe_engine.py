@@ -185,7 +185,7 @@ class PPEEngine(BaseAIEngine):
                     continue
                 worn_items[key].append((lx1, ly1, lx2, ly2, conf))
 
-        # Evaluate each detected person against active PPE rules
+        # Evaluate each detected person and emit separate boxes on Head, Chest, Hands, and Feet
         items = []
         for pr in person_res:
             for pbox in pr.boxes:
@@ -195,61 +195,68 @@ class PPEEngine(BaseAIEngine):
                 if pw < 24 or ph < 40:
                     continue
 
-                # Body sub-zones for checking overlap
-                pad_x = int(pw * 0.15)
+                # Tight, accurate body-part boxes for drawing & zone matching
+                pad_x = int(pw * 0.12)
                 zones = {
+                    "helmet": (px1 + int(pw * 0.12), py1, px2 - int(pw * 0.12), py1 + int(ph * 0.25)),
+                    "mask": (px1 + int(pw * 0.18), py1 + int(ph * 0.06), px2 - int(pw * 0.18), py1 + int(ph * 0.24)),
+                    "jacket": (px1 + int(pw * 0.08), py1 + int(ph * 0.18), px2 - int(pw * 0.08), py1 + int(ph * 0.56)),
+                    "gloves": (px1 - int(pw * 0.05), py1 + int(ph * 0.42), px2 + int(pw * 0.05), py1 + int(ph * 0.68)),
+                    "shoes": (px1 + int(pw * 0.08), py1 + int(ph * 0.78), px2 - int(pw * 0.08), py2),
+                }
+                match_zones = {
                     "helmet": (px1 - pad_x, py1 - int(ph * 0.10), px2 + pad_x, py1 + int(ph * 0.32)),
-                    "mask": (px1 - pad_x, py1 + int(ph * 0.05), px2 + pad_x, py1 + int(ph * 0.35)),
-                    "jacket": (px1 - pad_x, py1 + int(ph * 0.16), px2 + pad_x, py1 + int(ph * 0.68)),
+                    "mask": (px1 - pad_x, py1 + int(ph * 0.04), px2 + pad_x, py1 + int(ph * 0.34)),
+                    "jacket": (px1 - pad_x, py1 + int(ph * 0.16), px2 + pad_x, py1 + int(ph * 0.66)),
                     "gloves": (px1 - int(pw * 0.25), py1 + int(ph * 0.25), px2 + int(pw * 0.25), py1 + int(ph * 0.78)),
                     "shoes": (px1 - pad_x, py1 + int(ph * 0.68), px2 + pad_x, py2 + int(ph * 0.10)),
                 }
 
-                status_parts = []
-                has_violation = False
-                conf_samples = [pconf]
-
                 for key in active_keys:
                     mode = rules[key]
-                    zbox = zones[key]
-                    matched_boxes = [b for b in worn_items[key] if _center_in_zone(b[:4], zbox)]
+                    mzone = match_zones[key]
+                    draw_box = zones[key]
+                    matched_boxes = [b for b in worn_items[key] if _center_in_zone(b[:4], mzone)]
                     has_item = len(matched_boxes) > 0
 
-                    # Fallback HSV check on inner torso so neon-yellow & orange vests are always detected
+                    # Fallback HSV check on inner torso for hi-vis vests
                     if not has_item and key == "jacket":
-                        tx1 = px1 + int(pw * 0.15)
-                        tx2 = px2 - int(pw * 0.15)
-                        ty1 = py1 + int(ph * 0.18)
-                        ty2 = py1 + int(ph * 0.56)
+                        tx1, ty1, tx2, ty2 = draw_box
                         if _is_hivis_vest(img, tx1, ty1, tx2, ty2, threshold=0.08):
                             has_item = True
 
-                    if has_item and matched_boxes:
-                        conf_samples.append(max(b[4] for b in matched_boxes))
-
                     disp = PPE_DISPLAY_NAMES[key]
                     if has_item and mode in ("both", "with"):
-                        status_parts.append(f"WITH {disp}")
+                        if matched_boxes:
+                            best = max(matched_boxes, key=lambda b: b[4])
+                            bx1, by1, bx2, by2, item_conf = best
+                        else:
+                            bx1, by1, bx2, by2 = draw_box
+                            item_conf = pconf
+                        items.append(
+                            DetectionItem(
+                                ai_type="ppe",
+                                bbox=(bx1 + ox, by1 + oy, bx2 + ox, by2 + oy),
+                                label=f"WITH {disp}",
+                                confidence=item_conf,
+                                alert_level="info",
+                                color=(0, 210, 120),
+                                should_record=True,
+                            )
+                        )
                     elif not has_item and mode in ("both", "without"):
-                        status_parts.append(f"WITHOUT {disp}")
-                        has_violation = True
-
-                if not status_parts:
-                    continue
-
-                avg_conf = sum(conf_samples) / len(conf_samples)
-                color = (0, 60, 255) if has_violation else (0, 210, 120)
-                items.append(
-                    DetectionItem(
-                        ai_type="ppe",
-                        bbox=(px1 + ox, py1 + oy, px2 + ox, py2 + oy),
-                        label=" | ".join(status_parts),
-                        confidence=avg_conf,
-                        alert_level="violation" if has_violation else "info",
-                        color=color,
-                        should_record=True,
-                    )
-                )
+                        bx1, by1, bx2, by2 = draw_box
+                        items.append(
+                            DetectionItem(
+                                ai_type="ppe",
+                                bbox=(bx1 + ox, by1 + oy, bx2 + ox, by2 + oy),
+                                label=f"WITHOUT {disp}",
+                                confidence=pconf,
+                                alert_level="violation",
+                                color=(0, 60, 255),
+                                should_record=True,
+                            )
+                        )
 
         return items
 
