@@ -10,11 +10,18 @@ from backend.core.roi_utils import extract_subject_and_context
 
 VIOLATION_KEYWORDS = ("no-", "no_", "missing", "without", "violation", "bare")
 
-# Specific industrial prompts to avoid matching casual sweaters/winter jackets
+# Specific industrial prompts; competing non-PPE headwear prevents baseball caps from matching hard hats
 PPE_CLASS_MAP = {
     "helmet": {
-        "prompts": ["industrial hard hat safety helmet", "person without hard hat"],
-        "aliases": ("helmet", "hardhat", "hard-hat", "hard hat"),
+        "prompts": [
+            "industrial hard hat safety helmet",
+            "person without hard hat",
+            "baseball cap",
+            "cloth cap",
+            "sun hat",
+            "beanie",
+        ],
+        "aliases": ("helmet", "hardhat", "hard-hat", "hard hat", "baseball cap", "cloth cap", "sun hat", "beanie"),
     },
     "jacket": {
         "prompts": ["high-visibility reflective safety vest", "person without safety vest"],
@@ -122,7 +129,15 @@ class PPEEngine(BaseAIEngine):
         with self.lock:
             if self.is_world:
                 self._sync_world_classes(selected_keys)
-            results = self.model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
+            results = self.model.predict(
+                img,
+                conf=eff_thresh,
+                iou=0.45,
+                agnostic_nms=True,
+                imgsz=imgsz,
+                device=self.device,
+                verbose=False,
+            )
 
         items = []
         for r in results:
@@ -137,10 +152,13 @@ class PPEEngine(BaseAIEngine):
                     continue
 
                 lx1, ly1, lx2, ly2 = [int(v) for v in box.xyxy[0].tolist()]
-                is_violation = any(k in cls_name.lower() for k in VIOLATION_KEYWORDS)
+                lower_cls = cls_name.lower()
+                is_non_ppe_hat = any(k in lower_cls for k in ("baseball cap", "cloth cap", "sun hat", "beanie"))
+                is_violation = is_non_ppe_hat or any(k in lower_cls for k in VIOLATION_KEYWORDS)
+                display_label = "NO-HELMET (CAP/HAT)" if is_non_ppe_hat else cls_name.upper()
 
                 # Filter out casual sweaters/jackets falsely tagged as safety vest
-                if not is_violation and any(k in cls_name.lower() for k in ("vest", "jacket", "hi-vis")):
+                if not is_violation and any(k in lower_cls for k in ("vest", "jacket", "hi-vis")):
                     if not _is_hivis_vest(img, lx1, ly1, lx2, ly2):
                         continue
 
@@ -152,7 +170,7 @@ class PPEEngine(BaseAIEngine):
                     DetectionItem(
                         ai_type="ppe",
                         bbox=(x1, y1, x2, y2),
-                        label=cls_name.upper(),
+                        label=display_label,
                         confidence=conf,
                         alert_level="violation" if is_violation else "info",
                         color=color,
