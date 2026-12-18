@@ -27,9 +27,12 @@ class AIRegistry:
                 elif ai_type == "count":
                     from backend.ai_engines.counting_engine import CountingEngine
                     self._engines[ai_type] = CountingEngine()
-                elif ai_type == "fire_weapon":
-                    from backend.ai_engines.fire_weapon_engine import FireWeaponEngine
-                    self._engines[ai_type] = FireWeaponEngine()
+                elif ai_type == "fire":
+                    from backend.ai_engines.fire_engine import FireEngine
+                    self._engines[ai_type] = FireEngine()
+                elif ai_type == "weapon":
+                    from backend.ai_engines.weapon_engine import WeaponEngine
+                    self._engines[ai_type] = WeaponEngine()
                 else:
                     raise ValueError(f"Unknown AI module: {ai_type}")
             return self._engines[ai_type]

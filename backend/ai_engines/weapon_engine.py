@@ -1,0 +1,99 @@
+import os
+import torch
+from ultralytics import YOLO, YOLOWorld
+
+from backend.config import MODELS_DIR
+from backend.ai_engines.base import BaseAIEngine, DetectionItem
+from backend.core.roi_utils import extract_subject_and_context
+
+WEAPON_PROMPTS = {
+    "handgun": "HANDGUN / PISTOL",
+    "pistol": "HANDGUN / PISTOL",
+    "revolver": "HANDGUN / PISTOL",
+    "rifle": "RIFLE",
+    "assault rifle": "RIFLE",
+    "machine gun": "RIFLE",
+    "shotgun": "SHOTGUN",
+    "knife": "KNIFE",
+    "combat knife": "KNIFE",
+    "dagger": "KNIFE",
+    "machete": "MACHETE / SWORD",
+    "sword": "MACHETE / SWORD",
+    "baseball bat": "BAT / CLUB",
+    "axe": "AXE",
+}
+
+
+class WeaponEngine(BaseAIEngine):
+    """Real-time Multi-Type Weapon Detection (Handgun, Rifle, Shotgun, Knife, Machete, Bat, Axe)."""
+
+    ai_type = "weapon"
+
+    def __init__(self):
+        super().__init__()
+        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.is_world = False
+
+        custom_path = os.environ.get("WEAPON_MODEL_PATH", os.path.join(MODELS_DIR, "weapon_best.pt"))
+        if os.path.exists(custom_path):
+            print(f"[WEAPON] Loading custom model {custom_path} on {self.device}...")
+            self.model = YOLO(custom_path)
+        else:
+            world_path = os.path.join(MODELS_DIR, "yolov8s-worldv2.pt")
+            model_ref = world_path if os.path.exists(world_path) else "yolov8s-worldv2.pt"
+            print(f"[WEAPON] Loading YOLO-World ({model_ref}) on {self.device}...")
+            self.model = YOLOWorld(model_ref)
+            self.model.set_classes(list(WEAPON_PROMPTS.keys()))
+            self.is_world = True
+
+    @staticmethod
+    def _format_label(raw_name: str) -> str:
+        lower = raw_name.lower()
+        if lower in WEAPON_PROMPTS:
+            return WEAPON_PROMPTS[lower]
+        for key, label in WEAPON_PROMPTS.items():
+            if key in lower:
+                return label
+        return raw_name.upper()
+
+    def _run(self, img, ox: int, oy: int, conf_thresh: float, options: dict, imgsz: int = 640) -> list[DetectionItem]:
+        if img is None or img.size == 0:
+            return []
+
+        with self.lock:
+            results = self.model.predict(img, conf=conf_thresh, imgsz=imgsz, device=self.device, verbose=False)
+
+        items = []
+        for r in results:
+            names = r.names
+            for box in r.boxes:
+                conf = float(box.conf[0])
+                if conf < conf_thresh:
+                    continue
+                cls_id = int(box.cls[0])
+                raw_name = str(names.get(cls_id, cls_id))
+                weapon_type = self._format_label(raw_name)
+                x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
+
+                items.append(
+                    DetectionItem(
+                        ai_type="weapon",
+                        bbox=(x1 + ox, y1 + oy, x2 + ox, y2 + oy),
+                        label=weapon_type,
+                        confidence=conf,
+                        alert_level="violation",
+                        color=(0, 0, 255),
+                        should_record=True,
+                    )
+                )
+        return items
+
+    def infer_roi(self, roi_crop, offset: tuple[int, int], conf_thresh: float, options: dict) -> list[DetectionItem]:
+        imgsz = 960 if (roi_crop is not None and max(roi_crop.shape[:2]) > 720) else 640
+        return self._run(roi_crop, offset[0], offset[1], conf_thresh, options, imgsz=imgsz)
+
+    def infer_full(self, frame, conf_thresh: float, options: dict) -> list[DetectionItem]:
+        return self._run(frame, 0, 0, conf_thresh, options, imgsz=960)
+
+    def extract_captures(self, clean_frame, item: DetectionItem):
+        return extract_subject_and_context(clean_frame, item.bbox, f"WEAPON: {item.label}", item.confidence, item.color)

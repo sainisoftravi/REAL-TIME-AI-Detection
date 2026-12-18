@@ -40,28 +40,6 @@ function setSelectedAiModules(modules) {
   togglePpeOptionsVisibility();
   toggleObjectOptionsVisibility();
   toggleCountOptionsVisibility();
-  toggleFireWeaponOptionsVisibility();
-}
-
-function toggleFireWeaponOptionsVisibility() {
-  const fwChecked = document.querySelector('input[name="aiMod"][value="fire_weapon"]')?.checked;
-  const row = document.getElementById('fireWeaponOptionsRow');
-  if (row) row.style.display = fwChecked ? 'flex' : 'none';
-}
-
-function getSelectedFireWeaponOptions() {
-  const fire_weapon_classes = [];
-  document.querySelectorAll('input[name="fwClass"]:checked').forEach(el => fire_weapon_classes.push(el.value));
-  return { fire_weapon_classes: fire_weapon_classes.length ? fire_weapon_classes : ["fire", "smoke", "weapon"] };
-}
-
-function setSelectedFireWeaponOptions(aiOptions) {
-  const opts = aiOptions || {};
-  const defaults = ["fire", "smoke", "weapon"];
-  const set = new Set(opts.fire_weapon_classes && opts.fire_weapon_classes.length ? opts.fire_weapon_classes : defaults);
-  document.querySelectorAll('input[name="fwClass"]').forEach(el => {
-    el.checked = set.has(el.value);
-  });
 }
 
 function toggleCountOptionsVisibility() {
@@ -225,8 +203,7 @@ async function saveCamera() {
   const ppeOpts = getSelectedPpeOptions();
   const objOpts = getSelectedObjectOptions();
   const cntOpts = getSelectedCountOptions();
-  const fwOpts = getSelectedFireWeaponOptions();
-  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts, fwOpts);
+  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts);
   if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
 
   if (id) {
@@ -264,7 +241,6 @@ function startEditCamera(id) {
   setSelectedPpeOptions(cam.ai_options || {});
   setSelectedObjectOptions(cam.ai_options || {});
   setSelectedCountOptions(cam.ai_options || {});
-  setSelectedFireWeaponOptions(cam.ai_options || {});
   document.getElementById('saveCamBtn').innerText = "Update Camera";
   document.getElementById('cancelEditBtn').style.display = "inline-block";
 }
@@ -277,7 +253,6 @@ function resetCamForm() {
   setSelectedPpeOptions({});
   setSelectedObjectOptions({});
   setSelectedCountOptions({});
-  setSelectedFireWeaponOptions({});
   document.getElementById('saveCamBtn').innerText = "+ Add URL Source";
   document.getElementById('cancelEditBtn').style.display = "none";
 }
@@ -295,7 +270,7 @@ async function uploadVideoSource() {
   try {
     const name = document.getElementById('camName').value.trim();
     const ai_modules = getSelectedAiModules();
-    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions(), getSelectedFireWeaponOptions());
+    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions());
 
     const fd = new FormData();
     fd.append('name', name);

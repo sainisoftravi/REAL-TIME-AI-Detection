@@ -18,7 +18,8 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **Object Detection:** Searchable & selectable list of **all 80 COCO objects** (`yolo11s.pt` at `imgsz=960`) plus **custom objects** (`dustbin`, `scooter`, `crate`, `camera`, `bag`, `luggage`, `stand`, `fridge`, etc.) via YOLO-World.
   - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
   - **People & Vehicle Counting (`count`):** Selective counting (`Person`, `Car`, `Bike`, `Bus`, `Truck`, `Bicycle`) with numbered boxes, on-video HUD counter, live UI counter bar, and automatic snapshot pictures + MP4 clips when counts change.
-  - **Fire & Weapon Detection (`fire_weapon`):** Real-time **Fire**, **Smoke**, and **All Weapon Types** detection with weapon type identification (`HANDGUN / PISTOL`, `RIFLE`, `SHOTGUN`, `KNIFE`, `MACHETE / SWORD`, `BAT / CLUB`, `AXE`) and red violation alerts + MP4 clips.
+  - **Fire & Smoke Detection (`fire`):** Dedicated real-time `FIRE` and `SMOKE` detection with alert clips.
+  - **Weapon Detection (`weapon`):** Dedicated detection for all weapon types with weapon-type identification (`HANDGUN / PISTOL`, `RIFLE`, `SHOTGUN`, `KNIFE`, `MACHETE / SWORD`, `BAT / CLUB`, `AXE`).
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
 - **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, and strict global confidence threshold (`20%–98%`) enforced across all AI engines.

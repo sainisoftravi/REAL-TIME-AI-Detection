@@ -16,20 +16,17 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR, VIDEOS_DIR):
     os.makedirs(d, exist_ok=True)
 
-AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire_weapon"]
+AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire", "weapon"]
 
 DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
 
 DEFAULT_COUNT_CLASSES = ["person", "car", "motorcycle", "bus", "truck", "bicycle"]
-
-DEFAULT_FIRE_WEAPON_CLASSES = ["fire", "smoke", "weapon"]
 
 DEFAULT_AI_OPTIONS = {
     "ppe_classes": list(DEFAULT_PPE_CLASSES),
     "ppe_violations_only": False,
     "object_classes": [],
     "count_classes": list(DEFAULT_COUNT_CLASSES),
-    "fire_weapon_classes": list(DEFAULT_FIRE_WEAPON_CLASSES),
     "fr_threshold": 0.45,
 }
 
@@ -42,6 +39,11 @@ def load_config() -> dict:
             cam.setdefault("enabled", True)
             cam.setdefault("rois", [])
             cam.setdefault("ai_modules", ["anpr"])
+            if "fire_weapon" in cam["ai_modules"]:
+                cam["ai_modules"] = [m for m in cam["ai_modules"] if m != "fire_weapon"]
+                for m in ("fire", "weapon"):
+                    if m not in cam["ai_modules"]:
+                        cam["ai_modules"].append(m)
             cam.setdefault("ai_options", dict(DEFAULT_AI_OPTIONS))
             old_poly = cam.pop("roi_polygon", None)
             if old_poly and len(old_poly) >= 3 and not cam["rois"]:
