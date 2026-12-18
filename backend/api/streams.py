@@ -36,13 +36,14 @@ def create_streams_router(manager):
         return StreamingResponse(stream(), media_type="multipart/x-mixed-replace; boundary=frame")
 
     @r.get("/captures/{filename}")
-    def get_capture(filename: str):
+    def get_capture(filename: str, download: bool = False):
         safe_name = os.path.basename(filename)
         path = os.path.join(SAVE_DIR, safe_name)
         if not os.path.exists(path):
             raise HTTPException(status_code=404, detail="File not ready or not found")
         media_type = "video/mp4" if safe_name.endswith(".mp4") else "image/jpeg"
-        return FileResponse(path, media_type=media_type)
+        headers = {"Content-Disposition": f'attachment; filename="{safe_name}"'} if download else None
+        return FileResponse(path, media_type=media_type, headers=headers)
 
     @r.get("/face_gallery/{filename}")
     def get_face_image(filename: str):

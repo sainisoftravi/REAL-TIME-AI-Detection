@@ -18,7 +18,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **Object Detection:** Searchable & selectable list of **all 80 COCO objects** (`yolo11s.pt` at `imgsz=960`) plus **custom objects** (`dustbin`, `scooter`, `crate`, `camera`, `bag`, `luggage`, `stand`, `fridge`, etc.) via YOLO-World.
   - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
   - **People & Vehicle Counting (`count`):** Selective counting (`Person`, `Car`, `Bike`, `Bus`, `Truck`, `Bicycle`) with numbered boxes, on-video HUD counter, live UI counter bar, and automatic snapshot pictures + MP4 clips when counts change.
-  - **Fire & Smoke Detection (`fire`):** Dedicated real-time `FIRE` and `SMOKE` detection with alert clips.
+  - **Fire & Smoke Detection (`fire`):** Dedicated real-time `FIRE` (flame-core verified to prevent red truck/brick false positives) and `SMOKE` (plume + `YOLO-World`) detection with alert clips.
   - **Weapon Detection (`weapon`):** Dedicated detection for military & civilian weapons with type identification (`ASSAULT RIFLE (AK-47/AKM/INSAS/M4/TAVOR)`, `SNIPER RIFLE`, `MACHINE GUN / LMG`, `SUBMACHINE GUN (SMG/MP5)`, `HANDGUN / PISTOL`, `SHOTGUN`, `COMBAT KNIFE / DAGGER`, `KUKRI / MACHETE / SWORD`, `GRENADE (HAND/FRAG/SMOKE/FLASHBANG)`).
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.

@@ -428,6 +428,10 @@ function renderFeed() {
           <div style="text-align:right;">
             <div><span class="cam-badge">${d.camera}</span> <span class="zone-badge">${d.zone || 'Full'}</span></div>
             <div class="plate-sub">Conf: <strong>${d.conf}%</strong> • ${d.time}</div>
+            <div style="margin-top:4px; display:flex; gap:8px; justify-content:flex-end; font-size:11px;">
+              <a href="${d.vehicle_url}?download=1" download style="color:#58a6ff; text-decoration:none;">⬇ Pic</a>
+              ${d.video_url ? `<a href="${d.video_url}?download=1" download style="color:#00e599; text-decoration:none;">⬇ Clip</a>` : ''}
+            </div>
           </div>
         </div>
       </div>

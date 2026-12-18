@@ -76,11 +76,16 @@ function openInspectModal(idx) {
   document.getElementById('modalVehicleImg').src = item.vehicle_url;
   document.getElementById('modalPlateImg').src = item.plate_url;
 
+  const vDl = document.getElementById('modalVehicleDownload');
+  const pDl = document.getElementById('modalPlateDownload');
+  if (vDl && item.vehicle_url) vDl.href = `${item.vehicle_url}?download=1`;
+  if (pDl && item.plate_url) pDl.href = `${item.plate_url}?download=1`;
+
   const vid = document.getElementById('modalVideoPlayer');
   const dl = document.getElementById('modalVideoDownload');
   if (item.video_url) {
     vid.src = item.video_url;
-    dl.href = item.video_url;
+    dl.href = `${item.video_url}?download=1`;
     vid.load();
   }
   document.getElementById('inspectModal').classList.add('open');
