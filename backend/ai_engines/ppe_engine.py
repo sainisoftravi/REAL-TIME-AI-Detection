@@ -20,14 +20,18 @@ PPE_DISPLAY_NAMES = {
 PPE_CLASS_MAP = {
     "helmet": {
         "prompts": [
-            "industrial hard hat safety helmet",
+            "yellow or white construction hard hat",
+            "industrial safety helmet",
             "baseball cap",
+            "blue baseball cap",
+            "baseball cap with visor",
             "cloth cap",
+            "bucket hat",
             "sun hat",
             "beanie",
         ],
-        "positive_aliases": ("helmet", "hardhat", "hard-hat", "hard hat"),
-        "negative_aliases": ("baseball cap", "cloth cap", "sun hat", "beanie", "no-hardhat", "no-helmet"),
+        "positive_aliases": ("hard hat", "safety helmet", "hardhat"),
+        "negative_aliases": ("baseball cap", "cloth cap", "bucket hat", "sun hat", "beanie", "visor", "no-hardhat", "no-helmet"),
     },
     "jacket": {
         "prompts": ["high-visibility reflective safety vest"],
@@ -179,6 +183,8 @@ class PPEEngine(BaseAIEngine):
                 cls_name = str(names.get(int(box.cls[0]), ""))
                 key, is_positive = self._classify_ppe_box(cls_name, active_keys)
                 if not key or not is_positive:
+                    continue
+                if self.is_world and key == "helmet" and conf < max(eff_thresh, 0.42):
                     continue
                 lx1, ly1, lx2, ly2 = [int(v) for v in box.xyxy[0].tolist()]
                 if key == "jacket" and not _is_hivis_vest(img, lx1, ly1, lx2, ly2):
