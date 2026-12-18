@@ -6,37 +6,78 @@ from backend.config import MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_subject_and_context, enhance_low_light
 
-# Balanced visual category prompts (avoids specific brand/model bias like MP5)
-# covering firearms, blades, grenades, and aerial/heavy military threats.
+# Comprehensive global weapon categories (firearms, blades, melee, ranged, explosives, aerial/heavy military)
 WEAPON_PROMPTS = {
+    # Assault Rifles & Carbines
     "AK-47 assault rifle": "ASSAULT RIFLE (AK-47/AKM)",
-    "M4 carbine": "ASSAULT RIFLE (M4/AR-15)",
+    "M4 carbine": "CARBINE (M4/AR-15)",
     "INSAS rifle": "ASSAULT RIFLE (INSAS)",
-    "Tavor rifle": "BULLPUP RIFLE (TAVOR)",
+    "Tavor bullpup rifle": "BULLPUP RIFLE (TAVOR)",
+    "FAMAS bullpup rifle": "BULLPUP RIFLE (FAMAS)",
+    "SCAR assault rifle": "ASSAULT RIFLE (SCAR)",
     "assault rifle": "ASSAULT RIFLE",
-    "rifle": "RIFLE",
+    "bolt action rifle": "BOLT-ACTION RIFLE",
+    # Snipers
     "sniper rifle": "SNIPER RIFLE",
-    "machine gun": "MACHINE GUN / LMG",
+    "scoped rifle": "SNIPER / SCOPED RIFLE",
+    "anti-materiel rifle": "ANTI-MATERIEL SNIPER RIFLE",
+    # Machine Guns & SMGs
+    "light machine gun": "LIGHT MACHINE GUN (LMG)",
+    "heavy machine gun": "HEAVY MACHINE GUN (HMG)",
+    "machine gun": "MACHINE GUN",
     "submachine gun": "SUBMACHINE GUN (SMG)",
+    "Uzi submachine gun": "SUBMACHINE GUN (UZI)",
+    "P90 submachine gun": "SUBMACHINE GUN (PDW)",
+    # Shotguns
+    "pump action shotgun": "SHOTGUN (PUMP-ACTION)",
+    "double barrel shotgun": "SHOTGUN (DOUBLE-BARREL)",
     "shotgun": "SHOTGUN",
+    # Handguns & Sidearms
+    "semi-automatic pistol": "PISTOL (SEMI-AUTO)",
     "handgun": "HANDGUN / PISTOL",
     "pistol": "HANDGUN / PISTOL",
-    "revolver": "HANDGUN / REVOLVER",
+    "revolver": "REVOLVER",
+    "flare gun": "FLARE GUN",
+    "stun gun taser": "TASER / STUN GUN",
+    # Blades & Melee
     "combat knife": "COMBAT KNIFE",
-    "dagger": "DAGGER / KNIFE",
-    "machete": "MACHETE / SWORD",
+    "kitchen knife": "KNIFE",
+    "switchblade knife": "SWITCHBLADE / KNIFE",
+    "dagger": "DAGGER",
+    "bayonet": "BAYONET",
+    "kukri knife": "KUKRI / MACHETE",
+    "machete": "MACHETE",
+    "katana sword": "KATANA / SWORD",
     "sword": "SWORD",
+    "spear": "SPEAR",
+    "baseball bat": "BAT / CLUB",
+    "crowbar": "CROWBAR / BLUNT WEAPON",
+    "brass knuckles": "BRASS KNUCKLES",
+    # Ranged Non-Firearms
+    "crossbow": "CROSSBOW",
+    "bow and arrow": "BOW & ARROW",
+    # Grenades, Explosives & Anti-Armor
     "hand grenade": "HAND GRENADE",
     "frag grenade": "FRAG GRENADE",
     "smoke grenade": "SMOKE GRENADE",
     "flashbang grenade": "FLASHBANG / STUN GRENADE",
+    "molotov cocktail": "MOLOTOV COCKTAIL",
     "rocket launcher": "ROCKET LAUNCHER / RPG",
+    "grenade launcher": "GRENADE LAUNCHER",
+    "anti-tank missile": "ANTI-TANK MISSILE",
+    "mortar launcher": "MORTAR LAUNCHER",
+    "landmine": "LANDMINE / EXPLOSIVE",
+    "dynamite bomb": "EXPLOSIVE / BOMB",
+    # Aerial & Heavy Military
     "missile": "MISSILE / ROCKET",
-    "fighter jet": "FIGHTER JET / AIRCRAFT",
-    "military aircraft": "FIGHTER JET / AIRCRAFT",
+    "fighter jet": "FIGHTER JET",
+    "attack helicopter": "ATTACK HELICOPTER",
+    "military aircraft": "MILITARY AIRCRAFT",
     "quadcopter drone": "DRONE / UAV",
-    "military drone": "DRONE / UAV",
-    "military tank": "TANK / ARMORED VEHICLE",
+    "military drone": "MILITARY DRONE / UAV",
+    "military tank": "BATTLE TANK",
+    "armored vehicle": "ARMORED VEHICLE / APC",
+    "artillery cannon": "ARTILLERY CANNON",
 }
 
 
