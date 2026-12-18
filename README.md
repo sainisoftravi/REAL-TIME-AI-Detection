@@ -14,7 +14,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 - **Multi-Source Video Support (RTSP, YouTube, HTTP, Local File Upload):** Add live RTSP cameras, paste any **YouTube / web video URL** (`yt-dlp`), paste a direct `.mp4` / `.m3u8` URL, or **upload a local video file** (`.mp4`, `.avi`, `.mkv`, `.mov`) with **Pause/Play, -10s Reverse, +10s Forward, and Timeline Scrollbar Seeking**.
 - **Per-Camera AI Selection:** Assign one or multiple AI pipelines per RTSP stream:
   - **ANPR:** Car/bus & 2-line bike/scooty license plate recognition (`fast-alpr`).
-  - **PPE Detection:** Selective per-camera monitoring for **Helmet**, **Jacket / Vest** (with HSV high-visibility neon/orange verification to prevent casual sweater/jacket false positives), **Gloves**, **Shoes / Boots**, and **Mask**.
+  - **PPE Detection (`ppe`):** Person-centric compliance checking with per-item **With / Without / Both / Off** rules for **Helmet** (distinguishing caps/hats), **Jacket / Vest** (HSV hi-vis verified), **Gloves**, **Shoes / Boots**, and **Mask** (e.g., `WITHOUT HELMET | WITH JACKET`).
   - **Object Detection:** Searchable & selectable list of **all 80 COCO objects** (`yolo11s.pt` at `imgsz=960`) plus **custom objects** (`dustbin`, `scooter`, `crate`, `camera`, `bag`, `luggage`, `stand`, `fridge`, etc.) via YOLO-World.
   - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
   - **People & Vehicle Counting (`count`):** Selective counting (`Person`, `Car`, `Bike`, `Bus`, `Truck`, `Bicycle`) with numbered boxes, on-video HUD counter, live UI counter bar, and automatic snapshot pictures + MP4 clips when counts change.

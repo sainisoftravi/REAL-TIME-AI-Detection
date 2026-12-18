@@ -59,13 +59,47 @@
           <label><input type="checkbox" name="aiMod" value="weapon" /> Weapon Detection</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
-          <strong style="color:#ff7b72;">PPE Items to Detect:</strong>
-          <label><input type="checkbox" name="ppeClass" value="helmet" checked /> Helmet</label>
-          <label><input type="checkbox" name="ppeClass" value="jacket" checked /> Jacket / Vest</label>
-          <label><input type="checkbox" name="ppeClass" value="gloves" checked /> Gloves</label>
-          <label><input type="checkbox" name="ppeClass" value="shoes" checked /> Shoes / Boots</label>
-          <label><input type="checkbox" name="ppeClass" value="mask" /> Mask / Goggles</label>
-          <label style="margin-left:auto; color:#ffd700;"><input type="checkbox" id="ppeViolationsOnly" /> Record Violations Only</label>
+          <strong style="color:#ff7b72;">PPE Compliance Rules (With / Without):</strong>
+          <div class="ppe-rule-item"><span>Helmet:</span>
+            <select data-ppe-rule="helmet">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Jacket / Vest:</span>
+            <select data-ppe-rule="jacket">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Gloves:</span>
+            <select data-ppe-rule="gloves">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Shoes / Boots:</span>
+            <select data-ppe-rule="shoes">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Mask:</span>
+            <select data-ppe-rule="mask">
+              <option value="both">With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off" selected>Off</option>
+            </select>
+          </div>
         </div>
         <div id="objectOptionsRow" class="ai-selector" style="display:none; border-color:#d2992255; flex-direction:column; align-items:stretch;">
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%;">

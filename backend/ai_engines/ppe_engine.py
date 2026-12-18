@@ -4,49 +4,56 @@ import numpy as np
 import torch
 from ultralytics import YOLO, YOLOWorld
 
-from backend.config import MODELS_DIR, DEFAULT_PPE_CLASSES
+from backend.config import MODELS_DIR, DEFAULT_PPE_RULES
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_subject_and_context
 
-VIOLATION_KEYWORDS = ("no-", "no_", "missing", "without", "violation", "bare")
+PPE_DISPLAY_NAMES = {
+    "helmet": "HELMET",
+    "jacket": "JACKET",
+    "gloves": "GLOVES",
+    "shoes": "SHOES",
+    "mask": "MASK",
+}
 
-# Specific industrial prompts; competing non-PPE headwear prevents baseball caps from matching hard hats
+# Competing non-PPE headwear prevents normal caps/hats from matching hard hats
 PPE_CLASS_MAP = {
     "helmet": {
         "prompts": [
             "industrial hard hat safety helmet",
-            "person without hard hat",
             "baseball cap",
             "cloth cap",
             "sun hat",
             "beanie",
         ],
-        "aliases": ("helmet", "hardhat", "hard-hat", "hard hat", "baseball cap", "cloth cap", "sun hat", "beanie"),
+        "positive_aliases": ("helmet", "hardhat", "hard-hat", "hard hat"),
+        "negative_aliases": ("baseball cap", "cloth cap", "sun hat", "beanie", "no-hardhat", "no-helmet"),
     },
     "jacket": {
-        "prompts": ["high-visibility reflective safety vest", "person without safety vest"],
-        "aliases": ("jacket", "vest", "safety-vest", "safety vest", "hi-vis"),
+        "prompts": ["high-visibility reflective safety vest"],
+        "positive_aliases": ("jacket", "vest", "safety-vest", "safety vest", "hi-vis"),
+        "negative_aliases": ("no-safety vest", "no-vest", "no-jacket"),
     },
     "gloves": {
-        "prompts": ["industrial safety work gloves", "bare hands"],
-        "aliases": ("glove", "gloves"),
+        "prompts": ["industrial safety work gloves"],
+        "positive_aliases": ("glove", "gloves"),
+        "negative_aliases": ("no-gloves", "bare hands"),
     },
     "shoes": {
         "prompts": ["industrial safety boots", "safety shoes"],
-        "aliases": ("shoe", "shoes", "boot", "boots", "footwear"),
+        "positive_aliases": ("shoe", "shoes", "boot", "boots", "footwear"),
+        "negative_aliases": ("no-shoes", "no-boots"),
     },
     "mask": {
-        "prompts": ["industrial respirator face mask", "safety goggles"],
-        "aliases": ("mask", "respirator", "goggles"),
+        "prompts": ["industrial respirator face mask"],
+        "positive_aliases": ("mask", "respirator"),
+        "negative_aliases": ("no-mask",),
     },
 }
 
 
 def _is_hivis_vest(img, x1: int, y1: int, x2: int, y2: int) -> bool:
-    """
-    Verifies a detected safety vest/jacket actually contains high-visibility neon
-    yellow/lime or safety-orange pixels, filtering out plain sweaters and winter jackets.
-    """
+    """Verifies a vest/jacket contains high-visibility neon yellow/lime or safety-orange pixels."""
     crop = img[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
     if crop is None or crop.size == 0 or crop.shape[0] < 12 or crop.shape[1] < 12:
         return False
@@ -54,16 +61,25 @@ def _is_hivis_vest(img, x1: int, y1: int, x2: int, y2: int) -> bool:
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
     h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
 
-    # Neon yellow / lime-green safety vest (H: 18..42) or safety orange vest (H: 3..18)
     neon_yellow = (h >= 18) & (h <= 42) & (s >= 100) & (v >= 120)
     safety_orange = (h >= 3) & (h < 18) & (s >= 120) & (v >= 120)
     hivis_ratio = float(np.count_nonzero(neon_yellow | safety_orange)) / float(crop.shape[0] * crop.shape[1])
-
     return hivis_ratio >= 0.12
 
 
+def _center_in_zone(item_box, zone_box) -> bool:
+    ix1, iy1, ix2, iy2 = item_box
+    cx, cy = (ix1 + ix2) * 0.5, (iy1 + iy2) * 0.5
+    zx1, zy1, zx2, zy2 = zone_box
+    return zx1 <= cx <= zx2 and zy1 <= cy <= zy2
+
+
 class PPEEngine(BaseAIEngine):
-    """Real-time Selective PPE Detection (Helmet, Hi-Vis Vest, Gloves, Shoes, Mask)."""
+    """
+    Person-Centric PPE Compliance Engine:
+    Evaluates each person for WITH / WITHOUT Helmet, Jacket/Vest, Gloves, Shoes, and Mask
+    according to per-item rules ('both' | 'with' | 'without' | 'off').
+    """
 
     ai_type = "ppe"
 
@@ -73,6 +89,10 @@ class PPEEngine(BaseAIEngine):
         self.is_world = False
         self._active_prompts: tuple[str, ...] = ()
 
+        person_ref = os.environ.get("OBJECT_MODEL_PATH", "yolo11s.pt")
+        local_person = os.path.join(MODELS_DIR, person_ref)
+        self.person_model = YOLO(local_person if os.path.exists(local_person) else person_ref)
+
         custom_path = os.environ.get("PPE_MODEL_PATH", os.path.join(MODELS_DIR, "ppe_best.pt"))
         if os.path.exists(custom_path):
             print(f"[PPE] Loading custom PPE model {custom_path} on {self.device}...")
@@ -81,23 +101,19 @@ class PPEEngine(BaseAIEngine):
             world_name = os.environ.get("WORLD_MODEL_NAME", "yolov8m-worldv2.pt")
             world_path = os.path.join(MODELS_DIR, world_name)
             model_ref = world_path if os.path.exists(world_path) else world_name
-            try:
-                print(f"[PPE] Custom weights not found; loading YOLO-World ({model_ref}) on {self.device}...")
-                self.model = YOLOWorld(model_ref)
-                self.is_world = True
-                self._sync_world_classes(DEFAULT_PPE_CLASSES)
-            except Exception as exc:
-                fallback = os.path.join(MODELS_DIR, "yolo11s.pt")
-                fb_ref = fallback if os.path.exists(fallback) else "yolo11s.pt"
-                print(f"[PPE] YOLO-World init failed ({exc}); falling back to {fb_ref}.")
-                self.model = YOLO(fb_ref)
+            print(f"[PPE] Loading YOLO-World ({model_ref}) + Person Compliance on {self.device}...")
+            self.model = YOLOWorld(model_ref)
+            self.is_world = True
+            self._sync_world_classes(["helmet", "jacket", "gloves", "shoes"])
 
-    def _sync_world_classes(self, selected_keys: list[str]):
+    def _sync_world_classes(self, active_keys: list[str]):
         prompts = []
-        for key in selected_keys:
+        for key in active_keys:
             cfg = PPE_CLASS_MAP.get(key)
             if cfg:
-                prompts.extend(cfg["prompts"])
+                for p in cfg["prompts"]:
+                    if p not in prompts:
+                        prompts.append(p)
         if not prompts:
             prompts = PPE_CLASS_MAP["helmet"]["prompts"]
         prompt_tuple = tuple(prompts)
@@ -106,77 +122,132 @@ class PPEEngine(BaseAIEngine):
             self._active_prompts = prompt_tuple
 
     @staticmethod
-    def _matches_selected(cls_name: str, selected_keys: list[str]) -> bool:
-        if not selected_keys:
-            return True
+    def _resolve_rules(options: dict) -> dict[str, str]:
+        if "ppe_rules" in options and isinstance(options["ppe_rules"], dict):
+            rules = {k: str(options["ppe_rules"].get(k, "off")).lower() for k in PPE_DISPLAY_NAMES}
+        else:
+            # Backward compatibility with old ppe_classes + ppe_violations_only
+            selected = set(options.get("ppe_classes") or ["helmet", "jacket", "gloves", "shoes"])
+            viol_only = bool(options.get("ppe_violations_only", False))
+            mode = "without" if viol_only else "both"
+            rules = {k: (mode if k in selected else "off") for k in PPE_DISPLAY_NAMES}
+        return rules
+
+    @staticmethod
+    def _classify_ppe_box(cls_name: str, active_keys: list[str]):
         lower = cls_name.lower()
-        for key in selected_keys:
+        for key in active_keys:
             cfg = PPE_CLASS_MAP.get(key)
             if not cfg:
                 continue
-            if any(alias in lower for alias in cfg["aliases"]):
-                return True
-        return False
+            if any(neg in lower for neg in cfg["negative_aliases"]):
+                return key, False
+            if any(pos in lower for pos in cfg["positive_aliases"]):
+                return key, True
+        return None, False
 
     def _run(self, img, ox: int, oy: int, conf_thresh: float, options: dict, imgsz: int = 640) -> list[DetectionItem]:
         if img is None or img.size == 0:
             return []
 
-        selected_keys = [k.lower() for k in (options.get("ppe_classes") or DEFAULT_PPE_CLASSES)]
-        violations_only = bool(options.get("ppe_violations_only", False))
+        rules = self._resolve_rules(options)
+        active_keys = [k for k, mode in rules.items() if mode in ("both", "with", "without")]
+        if not active_keys:
+            return []
+
         eff_thresh = float(options.get("world_confidence", conf_thresh)) if self.is_world else conf_thresh
+        person_conf = min(conf_thresh, 0.42)
 
         with self.lock:
+            person_res = self.person_model.predict(
+                img, conf=person_conf, classes=[0], imgsz=imgsz, device=self.device, verbose=False
+            )
             if self.is_world:
-                self._sync_world_classes(selected_keys)
-            results = self.model.predict(
-                img,
-                conf=eff_thresh,
-                iou=0.45,
-                agnostic_nms=True,
-                imgsz=imgsz,
-                device=self.device,
-                verbose=False,
+                self._sync_world_classes(active_keys)
+            ppe_res = self.model.predict(
+                img, conf=eff_thresh, iou=0.45, agnostic_nms=True, imgsz=imgsz, device=self.device, verbose=False
             )
 
-        items = []
-        for r in results:
+        # Collect worn PPE item boxes
+        worn_items: dict[str, list[tuple[int, int, int, int, float]]] = {k: [] for k in active_keys}
+        for r in ppe_res:
             names = r.names
             for box in r.boxes:
                 conf = float(box.conf[0])
                 if conf < eff_thresh:
                     continue
-                cls_id = int(box.cls[0])
-                cls_name = str(names.get(cls_id, cls_id))
-                if not self._matches_selected(cls_name, selected_keys):
+                cls_name = str(names.get(int(box.cls[0]), ""))
+                key, is_positive = self._classify_ppe_box(cls_name, active_keys)
+                if not key or not is_positive:
+                    continue
+                lx1, ly1, lx2, ly2 = [int(v) for v in box.xyxy[0].tolist()]
+                if key == "jacket" and not _is_hivis_vest(img, lx1, ly1, lx2, ly2):
+                    continue
+                worn_items[key].append((lx1, ly1, lx2, ly2, conf))
+
+        # Evaluate each detected person against active PPE rules
+        items = []
+        for pr in person_res:
+            for pbox in pr.boxes:
+                pconf = float(pbox.conf[0])
+                px1, py1, px2, py2 = [int(v) for v in pbox.xyxy[0].tolist()]
+                pw, ph = max(1, px2 - px1), max(1, py2 - py1)
+                if pw < 24 or ph < 40:
                     continue
 
-                lx1, ly1, lx2, ly2 = [int(v) for v in box.xyxy[0].tolist()]
-                lower_cls = cls_name.lower()
-                is_non_ppe_hat = any(k in lower_cls for k in ("baseball cap", "cloth cap", "sun hat", "beanie"))
-                is_violation = is_non_ppe_hat or any(k in lower_cls for k in VIOLATION_KEYWORDS)
-                display_label = "NO-HELMET (CAP/HAT)" if is_non_ppe_hat else cls_name.upper()
+                # Body sub-zones for checking overlap
+                pad_x = int(pw * 0.15)
+                zones = {
+                    "helmet": (px1 - pad_x, py1 - int(ph * 0.10), px2 + pad_x, py1 + int(ph * 0.32)),
+                    "mask": (px1 - pad_x, py1 + int(ph * 0.05), px2 + pad_x, py1 + int(ph * 0.35)),
+                    "jacket": (px1 - pad_x, py1 + int(ph * 0.16), px2 + pad_x, py1 + int(ph * 0.68)),
+                    "gloves": (px1 - int(pw * 0.25), py1 + int(ph * 0.25), px2 + int(pw * 0.25), py1 + int(ph * 0.78)),
+                    "shoes": (px1 - pad_x, py1 + int(ph * 0.68), px2 + pad_x, py2 + int(ph * 0.10)),
+                }
 
-                # Filter out casual sweaters/jackets falsely tagged as safety vest
-                if not is_violation and any(k in lower_cls for k in ("vest", "jacket", "hi-vis")):
-                    if not _is_hivis_vest(img, lx1, ly1, lx2, ly2):
-                        continue
+                status_parts = []
+                has_violation = False
+                conf_samples = [pconf]
 
-                x1, y1, x2, y2 = lx1 + ox, ly1 + oy, lx2 + ox, ly2 + oy
-                color = (0, 60, 255) if is_violation else (0, 210, 120)
-                should_record = is_violation if violations_only else True
+                for key in active_keys:
+                    mode = rules[key]
+                    zbox = zones[key]
+                    matched_boxes = [b for b in worn_items[key] if _center_in_zone(b[:4], zbox)]
+                    has_item = len(matched_boxes) > 0
 
+                    # Fallback HSV check on torso if jacket model missed an obvious hi-vis vest
+                    if not has_item and key == "jacket":
+                        tx1, ty1, tx2, ty2 = zones["jacket"]
+                        if _is_hivis_vest(img, tx1, ty1, tx2, ty2):
+                            has_item = True
+
+                    if has_item and matched_boxes:
+                        conf_samples.append(max(b[4] for b in matched_boxes))
+
+                    disp = PPE_DISPLAY_NAMES[key]
+                    if has_item and mode in ("both", "with"):
+                        status_parts.append(f"WITH {disp}")
+                    elif not has_item and mode in ("both", "without"):
+                        status_parts.append(f"WITHOUT {disp}")
+                        has_violation = True
+
+                if not status_parts:
+                    continue
+
+                avg_conf = sum(conf_samples) / len(conf_samples)
+                color = (0, 60, 255) if has_violation else (0, 210, 120)
                 items.append(
                     DetectionItem(
                         ai_type="ppe",
-                        bbox=(x1, y1, x2, y2),
-                        label=display_label,
-                        confidence=conf,
-                        alert_level="violation" if is_violation else "info",
+                        bbox=(px1 + ox, py1 + oy, px2 + ox, py2 + oy),
+                        label=" | ".join(status_parts),
+                        confidence=avg_conf,
+                        alert_level="violation" if has_violation else "info",
                         color=color,
-                        should_record=should_record,
+                        should_record=True,
                     )
                 )
+
         return items
 
     def infer_roi(self, roi_crop, offset: tuple[int, int], conf_thresh: float, options: dict) -> list[DetectionItem]:

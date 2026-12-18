@@ -169,23 +169,32 @@ function setSelectedObjectOptions(aiOptions) {
 }
 
 function getSelectedPpeOptions() {
+  const ppe_rules = {};
   const ppe_classes = [];
-  document.querySelectorAll('input[name="ppeClass"]:checked').forEach(el => ppe_classes.push(el.value));
-  const ppe_violations_only = Boolean(document.getElementById('ppeViolationsOnly')?.checked);
-  return {
-    ppe_classes: ppe_classes.length ? ppe_classes : ["helmet", "jacket", "gloves", "shoes"],
-    ppe_violations_only
-  };
+  document.querySelectorAll('select[data-ppe-rule]').forEach(sel => {
+    const k = sel.dataset.ppeRule;
+    ppe_rules[k] = sel.value;
+    if (sel.value !== "off") ppe_classes.push(k);
+  });
+  return { ppe_rules, ppe_classes };
 }
 
 function setSelectedPpeOptions(aiOptions) {
   const opts = aiOptions || {};
-  const set = new Set(opts.ppe_classes && opts.ppe_classes.length ? opts.ppe_classes : ["helmet", "jacket", "gloves", "shoes"]);
-  document.querySelectorAll('input[name="ppeClass"]').forEach(el => {
-    el.checked = set.has(el.value);
+  const defaults = { helmet: "both", jacket: "both", gloves: "both", shoes: "both", mask: "off" };
+  let rules = opts.ppe_rules;
+  if (!rules) {
+    const oldSet = new Set(opts.ppe_classes && opts.ppe_classes.length ? opts.ppe_classes : ["helmet", "jacket", "gloves", "shoes"]);
+    const mode = opts.ppe_violations_only ? "without" : "both";
+    rules = {};
+    Object.keys(defaults).forEach(k => {
+      rules[k] = oldSet.has(k) ? mode : "off";
+    });
+  }
+  document.querySelectorAll('select[data-ppe-rule]').forEach(sel => {
+    const k = sel.dataset.ppeRule;
+    sel.value = rules[k] || defaults[k] || "off";
   });
-  const violEl = document.getElementById('ppeViolationsOnly');
-  if (violEl) violEl.checked = Boolean(opts.ppe_violations_only);
 }
 
 async function saveConfidence() {
@@ -496,8 +505,12 @@ async function refreshState() {
       const isEnabled = c.enabled !== false;
       const roiCount = (c.rois || []).length;
       const aiBadges = (c.ai_modules || ["anpr"]).map(m => `<span class="ai-pill ${m}">${m}</span>`).join('');
-      const ppeList = (c.ai_modules || []).includes("ppe") && c.ai_options?.ppe_classes?.length
-        ? `<span style="color:#ff7b72;font-size:11px;">[${c.ai_options.ppe_classes.join(', ')}]</span>`
+      const ppeRules = c.ai_options?.ppe_rules;
+      const activePpe = ppeRules
+        ? Object.entries(ppeRules).filter(([, v]) => v !== 'off').map(([k, v]) => `${k}:${v}`)
+        : (c.ai_options?.ppe_classes || []);
+      const ppeList = (c.ai_modules || []).includes("ppe") && activePpe.length
+        ? `<span style="color:#ff7b72;font-size:11px;">[${activePpe.join(', ')}]</span>`
         : '';
       return `
         <div class="cam-item ${isEnabled ? 'enabled' : 'disabled'}">
