@@ -43,6 +43,66 @@ function setSelectedAiModules(modules) {
   togglePpeOptionsVisibility();
   toggleObjectOptionsVisibility();
   toggleCountOptionsVisibility();
+  toggleTrafficOptionsVisibility();
+  toggleParkingOptionsVisibility();
+}
+
+function toggleTrafficOptionsVisibility() {
+  const checked = document.querySelector('input[name="aiMod"][value="traffic"]')?.checked;
+  const row = document.getElementById('trafficOptionsRow');
+  if (row) row.style.display = checked ? 'flex' : 'none';
+}
+
+function toggleParkingOptionsVisibility() {
+  const checked = document.querySelector('input[name="aiMod"][value="parking"]')?.checked;
+  const row = document.getElementById('parkingOptionsRow');
+  if (row) row.style.display = checked ? 'flex' : 'none';
+}
+
+function getSelectedTrafficOptions() {
+  const traffic_rules = [];
+  document.querySelectorAll('input[name="trafficRule"]:checked').forEach(el => traffic_rules.push(el.value));
+  const traffic_direction = document.getElementById('trafficDirection')?.value || 'down';
+  const traffic_anpr = Boolean(document.getElementById('trafficAnpr')?.checked);
+  return {
+    traffic_rules: traffic_rules.length ? traffic_rules : ['wrong_way', 'overtake'],
+    traffic_direction,
+    traffic_anpr
+  };
+}
+
+function setSelectedTrafficOptions(aiOptions) {
+  const opts = aiOptions || {};
+  const defaults = ['wrong_way', 'overtake'];
+  const set = new Set(opts.traffic_rules && opts.traffic_rules.length ? opts.traffic_rules : defaults);
+  document.querySelectorAll('input[name="trafficRule"]').forEach(el => { el.checked = set.has(el.value); });
+  const dirEl = document.getElementById('trafficDirection');
+  if (dirEl) dirEl.value = opts.traffic_direction || 'down';
+  const anprEl = document.getElementById('trafficAnpr');
+  if (anprEl) anprEl.checked = opts.traffic_anpr !== false;
+}
+
+function getSelectedParkingOptions() {
+  const parking_rules = [];
+  document.querySelectorAll('input[name="parkingRule"]:checked').forEach(el => parking_rules.push(el.value));
+  const parking_dwell_sec = parseInt(document.getElementById('parkingDwellSec')?.value || '10', 10);
+  const parking_anpr = Boolean(document.getElementById('parkingAnpr')?.checked);
+  return {
+    parking_rules: parking_rules.length ? parking_rules : ['no_parking', 'wrong_parking'],
+    parking_dwell_sec,
+    parking_anpr
+  };
+}
+
+function setSelectedParkingOptions(aiOptions) {
+  const opts = aiOptions || {};
+  const defaults = ['no_parking', 'wrong_parking'];
+  const set = new Set(opts.parking_rules && opts.parking_rules.length ? opts.parking_rules : defaults);
+  document.querySelectorAll('input[name="parkingRule"]').forEach(el => { el.checked = set.has(el.value); });
+  const dwellEl = document.getElementById('parkingDwellSec');
+  if (dwellEl) dwellEl.value = String(opts.parking_dwell_sec || 10);
+  const anprEl = document.getElementById('parkingAnpr');
+  if (anprEl) anprEl.checked = opts.parking_anpr !== false;
 }
 
 function toggleCountOptionsVisibility() {
@@ -219,7 +279,9 @@ async function saveCamera() {
   const ppeOpts = getSelectedPpeOptions();
   const objOpts = getSelectedObjectOptions();
   const cntOpts = getSelectedCountOptions();
-  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts);
+  const trfOpts = getSelectedTrafficOptions();
+  const prkOpts = getSelectedParkingOptions();
+  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts, trfOpts, prkOpts);
   if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
 
   if (id) {
@@ -257,6 +319,8 @@ function startEditCamera(id) {
   setSelectedPpeOptions(cam.ai_options || {});
   setSelectedObjectOptions(cam.ai_options || {});
   setSelectedCountOptions(cam.ai_options || {});
+  setSelectedTrafficOptions(cam.ai_options || {});
+  setSelectedParkingOptions(cam.ai_options || {});
   document.getElementById('saveCamBtn').innerText = "Update Camera";
   document.getElementById('cancelEditBtn').style.display = "inline-block";
 }
@@ -269,6 +333,8 @@ function resetCamForm() {
   setSelectedPpeOptions({});
   setSelectedObjectOptions({});
   setSelectedCountOptions({});
+  setSelectedTrafficOptions({});
+  setSelectedParkingOptions({});
   document.getElementById('saveCamBtn').innerText = "+ Add URL Source";
   document.getElementById('cancelEditBtn').style.display = "none";
 }
@@ -286,7 +352,7 @@ async function uploadVideoSource() {
   try {
     const name = document.getElementById('camName').value.trim();
     const ai_modules = getSelectedAiModules();
-    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions());
+    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions(), getSelectedTrafficOptions(), getSelectedParkingOptions());
 
     const fd = new FormData();
     fd.append('name', name);

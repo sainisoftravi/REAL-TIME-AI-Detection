@@ -51,10 +51,12 @@ class CameraWorker:
         _, buf = cv2.imencode(".jpg", blank)
         return buf.tobytes()
 
-    def _run_engines(self, crop, offset, is_roi: bool, conf_thresh: float, world_conf: float):
+    def _run_engines(self, crop, offset, is_roi: bool, conf_thresh: float, world_conf: float, polygons=None):
         results = []
         opts = dict(self.ai_options or {})
         opts["world_confidence"] = world_conf
+        if polygons is not None:
+            opts["_polygons"] = [(z, pts) for z, pts, _ in polygons]
         active_mods = list(self.ai_modules or [])
         norm_crop = normalize_lighting(crop) if any(m != "fire" for m in active_mods) else crop
 
@@ -102,7 +104,7 @@ class CameraWorker:
                     rx2, ry2 = min(w, rx + rw + pad), min(h, ry + rh + pad)
                     roi_crop = masked[ry1:ry2, rx1:rx2]
 
-                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf):
+                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf, polygons):
                         all_detections.append((engine, item, zone_name, poly_pts))
 
                     cv2.fillPoly(overlay, [poly_pts], color)
@@ -119,7 +121,7 @@ class CameraWorker:
                     )
                 cv2.addWeighted(overlay, 0.14, frame, 0.86, 0, frame)
             else:
-                for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf):
+                for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf, polygons):
                     all_detections.append((engine, item, "Full Frame", None))
 
             frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}

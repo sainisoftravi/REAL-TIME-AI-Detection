@@ -59,6 +59,8 @@ button.tab-active { background: #1f6feb; }
 .ai-pill.weapon { background: #ff444433; color: #ff6b6b; border: 1px solid #ff444488; }
 .ai-pill.emotion { background: #f778ba22; color: #f778ba; border: 1px solid #f778ba66; }
 .ai-pill.behavior { background: #ff550033; color: #ff7b72; border: 1px solid #ff550088; }
+.ai-pill.traffic { background: #ff6b0033; color: #ffa657; border: 1px solid #ff6b0088; }
+.ai-pill.parking { background: #e3b34133; color: #ffd700; border: 1px solid #e3b34188; }
 .live-count-bar { background: #0d1117; padding: 6px 12px; border-top: 1px solid #252b34; font-size: 12px; color: #56d364; font-weight: 600; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .playback-bar { background: #161b22; padding: 6px 12px; border-top: 1px solid #252b34; display: none; gap: 8px; align-items: center; flex-wrap: wrap; }
 .playback-bar.visible { display: flex; }

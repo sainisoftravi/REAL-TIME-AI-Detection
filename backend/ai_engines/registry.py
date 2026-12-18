@@ -47,6 +47,12 @@ class AIRegistry:
                     elif ai_type == "behavior":
                         from backend.ai_engines.behavior_engine import BehaviorFightEngine
                         self._engines[ai_type] = BehaviorFightEngine()
+                    elif ai_type == "traffic":
+                        from backend.ai_engines.traffic_engine import TrafficEngine
+                        self._engines[ai_type] = TrafficEngine(registry=self)
+                    elif ai_type == "parking":
+                        from backend.ai_engines.parking_engine import ParkingEngine
+                        self._engines[ai_type] = ParkingEngine(registry=self)
                     else:
                         raise ValueError(f"Unknown AI module: {ai_type}")
                     self._errors.pop(ai_type, None)

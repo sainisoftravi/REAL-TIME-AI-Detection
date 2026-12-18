@@ -59,6 +59,8 @@
           <label><input type="checkbox" name="aiMod" value="weapon" /> Weapon Detection</label>
           <label><input type="checkbox" name="aiMod" value="emotion" /> Emotion (Mood)</label>
           <label><input type="checkbox" name="aiMod" value="behavior" /> Behavior / Fight (Instigator)</label>
+          <label><input type="checkbox" name="aiMod" value="traffic" onchange="toggleTrafficOptionsVisibility()" /> Traffic (Wrong-Way / Overtake)</label>
+          <label><input type="checkbox" name="aiMod" value="parking" onchange="toggleParkingOptionsVisibility()" /> Parking (No-Parking / Wrong-Slot)</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
           <strong style="color:#ff7b72;">PPE Compliance Rules (With / Without):</strong>
@@ -123,6 +125,35 @@
           <label><input type="checkbox" name="countClass" value="truck" checked /> Truck</label>
           <label><input type="checkbox" name="countClass" value="bicycle" checked /> Bicycle</label>
         </div>
+        <div id="trafficOptionsRow" class="ai-selector" style="display:none; border-color:#ff6b0066;">
+          <strong style="color:#ffa657;">Traffic Violation Options:</strong>
+          <label><input type="checkbox" name="trafficRule" value="wrong_way" checked /> Wrong Way</label>
+          <label><input type="checkbox" name="trafficRule" value="overtake" checked /> Illegal Overtake</label>
+          <div class="ppe-rule-item"><span>Allowed Direction:</span>
+            <select id="trafficDirection">
+              <option value="down" selected>Down (Incoming)</option>
+              <option value="up">Up (Outgoing)</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+          <label><input type="checkbox" id="trafficAnpr" checked /> Auto-Read Number Plate (ANPR)</label>
+        </div>
+        <div id="parkingOptionsRow" class="ai-selector" style="display:none; border-color:#e3b34166;">
+          <strong style="color:#ffd700;">Parking Violation Options:</strong>
+          <label><input type="checkbox" name="parkingRule" value="no_parking" checked /> No-Parking Zone</label>
+          <label><input type="checkbox" name="parkingRule" value="wrong_parking" checked /> Wrong Parking (Multi-Slot)</label>
+          <div class="ppe-rule-item"><span>Dwell Limit:</span>
+            <select id="parkingDwellSec">
+              <option value="5">5 sec</option>
+              <option value="10" selected>10 sec</option>
+              <option value="20">20 sec</option>
+              <option value="30">30 sec</option>
+              <option value="60">60 sec</option>
+            </select>
+          </div>
+          <label><input type="checkbox" id="parkingAnpr" checked /> Auto-Read Number Plate (ANPR)</label>
+        </div>
         <div id="cameraList"></div>
       </div>
 
@@ -153,6 +184,8 @@
         <button class="sec" data-filter="weapon" onclick="setFeedFilter('weapon')">Weapon</button>
         <button class="sec" data-filter="emotion" onclick="setFeedFilter('emotion')">Emotion</button>
         <button class="sec" data-filter="behavior" onclick="setFeedFilter('behavior')">Behavior/Fight</button>
+        <button class="sec" data-filter="traffic" onclick="setFeedFilter('traffic')">Traffic</button>
+        <button class="sec" data-filter="parking" onclick="setFeedFilter('parking')">Parking</button>
       </div>
       <div class="feed-list" id="plateFeed"></div>
     </div>
