@@ -53,6 +53,7 @@ button.tab-active { background: #1f6feb; }
 .ai-pill.object { background: #d2992222; color: #e3b341; border: 1px solid #d2992255; }
 .ai-pill.fr { background: #a371f722; color: #d2a8ff; border: 1px solid #a371f755; }
 .ai-pill.count { background: #39d35322; color: #56d364; border: 1px solid #39d35355; }
+.ai-pill.fire_weapon { background: #ff444433; color: #ff6b6b; border: 1px solid #ff444488; }
 .live-count-bar { background: #0d1117; padding: 6px 12px; border-top: 1px solid #252b34; font-size: 12px; color: #56d364; font-weight: 600; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 
 .right-col { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; overflow: hidden; }

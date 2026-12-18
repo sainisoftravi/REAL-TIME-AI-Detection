@@ -50,6 +50,7 @@
           <label><input type="checkbox" name="aiMod" value="object" onchange="toggleObjectOptionsVisibility()" /> Object Detection</label>
           <label><input type="checkbox" name="aiMod" value="fr" /> Face Recognition</label>
           <label><input type="checkbox" name="aiMod" value="count" onchange="toggleCountOptionsVisibility()" /> People &amp; Vehicle Count</label>
+          <label><input type="checkbox" name="aiMod" value="fire_weapon" onchange="toggleFireWeaponOptionsVisibility()" /> Fire &amp; Weapon</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
           <strong style="color:#ff7b72;">PPE Items to Detect:</strong>
@@ -80,6 +81,12 @@
           <label><input type="checkbox" name="countClass" value="truck" checked /> Truck</label>
           <label><input type="checkbox" name="countClass" value="bicycle" checked /> Bicycle</label>
         </div>
+        <div id="fireWeaponOptionsRow" class="ai-selector" style="display:none; border-color:#ff444466;">
+          <strong style="color:#ff6b6b;">Fire &amp; Weapon Targets:</strong>
+          <label><input type="checkbox" name="fwClass" value="fire" checked /> Fire / Flames</label>
+          <label><input type="checkbox" name="fwClass" value="smoke" checked /> Smoke</label>
+          <label><input type="checkbox" name="fwClass" value="weapon" checked /> Weapons (Handgun, Rifle, Shotgun, Knife, Machete, Bat, Axe)</label>
+        </div>
         <div id="cameraList"></div>
       </div>
 
@@ -106,6 +113,7 @@
         <button class="sec" data-filter="object" onclick="setFeedFilter('object')">Object</button>
         <button class="sec" data-filter="fr" onclick="setFeedFilter('fr')">FR</button>
         <button class="sec" data-filter="count" onclick="setFeedFilter('count')">Count</button>
+        <button class="sec" data-filter="fire_weapon" onclick="setFeedFilter('fire_weapon')">Fire/Weapon</button>
       </div>
       <div class="feed-list" id="plateFeed"></div>
     </div>

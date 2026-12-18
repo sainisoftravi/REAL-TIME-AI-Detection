@@ -18,6 +18,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **Object Detection:** Searchable & selectable list of **all 80 COCO objects** (`yolo11s.pt` at `imgsz=960`) plus **custom objects** (`dustbin`, `scooter`, `crate`, `camera`, `bag`, `luggage`, `stand`, `fridge`, etc.) via YOLO-World.
   - **Face Recognition (FR):** Live face detection (`960x960`), high-clarity head+shoulders crops, & gallery matching (`insightface`).
   - **People & Vehicle Counting (`count`):** Selective counting (`Person`, `Car`, `Bike`, `Bus`, `Truck`, `Bicycle`) with numbered boxes, on-video HUD counter, live UI counter bar, and automatic snapshot pictures + MP4 clips when counts change.
+  - **Fire & Weapon Detection (`fire_weapon`):** Real-time **Fire**, **Smoke**, and **All Weapon Types** detection with weapon type identification (`HANDGUN / PISTOL`, `RIFLE`, `SHOTGUN`, `KNIFE`, `MACHETE / SWORD`, `BAT / CLUB`, `AXE`) and red violation alerts + MP4 clips.
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
 - **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, and strict global confidence threshold (`20%–98%`) enforced across all AI engines.
@@ -38,6 +39,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 | [frontend/](frontend/index.html) | Modular UI (live grid, ROI drawer, AI selector, FR enrollment, zoom/MP4 modal) |
 | [PLAN.md](PLAN.md) | Complete modular architecture & roadmap |
 | [PLAN_PPE_FR_OD_IMPROVEMENTS.md](PLAN_PPE_FR_OD_IMPROVEMENTS.md) | Multi-person tracking, FR clarity, & selective PPE plan |
+| [PLAN_FIRE_WEAPON.md](PLAN_FIRE_WEAPON.md) | Fire, Smoke & Multi-Type Weapon Detection plan |
 | [INSTALLATION.md](INSTALLATION.md) | Host setup & Docker deployment guide |
 
 ---

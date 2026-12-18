@@ -16,17 +16,20 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR, VIDEOS_DIR):
     os.makedirs(d, exist_ok=True)
 
-AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count"]
+AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire_weapon"]
 
 DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
 
 DEFAULT_COUNT_CLASSES = ["person", "car", "motorcycle", "bus", "truck", "bicycle"]
+
+DEFAULT_FIRE_WEAPON_CLASSES = ["fire", "smoke", "weapon"]
 
 DEFAULT_AI_OPTIONS = {
     "ppe_classes": list(DEFAULT_PPE_CLASSES),
     "ppe_violations_only": False,
     "object_classes": [],
     "count_classes": list(DEFAULT_COUNT_CLASSES),
+    "fire_weapon_classes": list(DEFAULT_FIRE_WEAPON_CLASSES),
     "fr_threshold": 0.45,
 }
 
