@@ -9,6 +9,10 @@ from backend.core.roi_utils import extract_subject_and_context, enhance_low_ligh
 # Balanced visual category prompts (avoids specific brand/model bias like MP5)
 # covering firearms, blades, grenades, and aerial/heavy military threats.
 WEAPON_PROMPTS = {
+    "AK-47 assault rifle": "ASSAULT RIFLE (AK-47/AKM)",
+    "M4 carbine": "ASSAULT RIFLE (M4/AR-15)",
+    "INSAS rifle": "ASSAULT RIFLE (INSAS)",
+    "Tavor rifle": "BULLPUP RIFLE (TAVOR)",
     "assault rifle": "ASSAULT RIFLE",
     "rifle": "RIFLE",
     "sniper rifle": "SNIPER RIFLE",
