@@ -1,5 +1,6 @@
 import os
 import re
+import glob
 import time
 import threading
 import cv2
@@ -10,8 +11,7 @@ from backend.config import VIDEOS_DIR
 def resolve_video_source(url: str) -> tuple[str, bool]:
     """
     Resolves RTSP, local video files, direct HTTP video URLs, or YouTube/web video URLs.
-    For non-live YouTube/web VODs, downloads once into data/videos/ so OpenCV plays reliably
-    without HTTP 403, missing headers, or stream expiry.
+    For non-live YouTube/web VODs, downloads once into data/videos/ so OpenCV plays reliably.
     Returns (playable_source, is_file_or_vod).
     """
     src = (url or "").strip()
@@ -34,7 +34,7 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
                 "quiet": True,
                 "no_warnings": True,
                 "noplaylist": True,
-                "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+                "nocheckcertificate": True,
             }
             with yt_dlp.YoutubeDL(probe_opts) as ydl:
                 info = ydl.extract_info(src, download=False)
@@ -45,34 +45,40 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
                 vid_id = re.sub(r"[^A-Za-z0-9_-]", "", str(info.get("id") or "webvid"))
 
                 if not is_live:
-                    cached_mp4 = os.path.join(VIDEOS_DIR, f"yt_{vid_id}.mp4")
-                    if os.path.exists(cached_mp4) and os.path.getsize(cached_mp4) > 1024:
-                        print(f"[VIDEO] Using cached YouTube video: {cached_mp4}")
-                        return cached_mp4, True
+                    existing = [
+                        p for p in glob.glob(os.path.join(VIDEOS_DIR, f"yt_{vid_id}.*"))
+                        if not p.endswith(".part") and os.path.getsize(p) > 1024
+                    ]
+                    if existing:
+                        print(f"[VIDEO] Using cached YouTube video: {existing[0]}")
+                        return existing[0], True
 
                     print(f"[VIDEO] Downloading YouTube video '{info.get('title', vid_id)}' for AI playback...")
                     dl_opts = {
-                        "format": "best[ext=mp4][vcodec^=avc1][height<=1080]/best[ext=mp4][height<=1080]/bestvideo[ext=mp4][height<=1080]/best[height<=1080]/best",
+                        "format": "bv*[height<=1080]/b[height<=1080]/bv*/b",
                         "outtmpl": os.path.join(VIDEOS_DIR, f"yt_{vid_id}.%(ext)s"),
-                        "merge_output_format": "mp4",
                         "quiet": True,
                         "no_warnings": True,
                         "noplaylist": True,
-                        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+                        "nocheckcertificate": True,
                     }
                     with yt_dlp.YoutubeDL(dl_opts) as ydl_dl:
                         ydl_dl.download([src])
 
-                    if os.path.exists(cached_mp4) and os.path.getsize(cached_mp4) > 1024:
-                        print(f"[VIDEO] Downloaded YouTube video to: {cached_mp4}")
-                        return cached_mp4, True
+                    downloaded = [
+                        p for p in glob.glob(os.path.join(VIDEOS_DIR, f"yt_{vid_id}.*"))
+                        if not p.endswith(".part") and os.path.getsize(p) > 1024
+                    ]
+                    if downloaded:
+                        print(f"[VIDEO] Downloaded YouTube video to: {downloaded[0]}")
+                        return downloaded[0], True
 
-                # Live stream fallback
                 stream_url = info.get("url")
                 if stream_url:
                     return stream_url, not is_live
         except Exception as exc:
             print(f"[WARN] yt-dlp failed to resolve '{src}': {exc}")
+            return "", False
 
     # Direct HTTP(S) video link (.mp4, .m3u8, etc.)
     is_vod = not lower.endswith(".m3u8")
@@ -92,6 +98,8 @@ class LatestFrameReader:
 
     def _open_capture(self):
         playable, is_vod = resolve_video_source(self.url)
+        if not playable:
+            return None, False
         if playable.lower().startswith("rtsp"):
             cap = cv2.VideoCapture(playable, cv2.CAP_FFMPEG)
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -103,6 +111,12 @@ class LatestFrameReader:
         cap, is_vod = self._open_capture()
         try:
             while self.running:
+                if cap is None:
+                    time.sleep(2.0)
+                    if self.running:
+                        cap, is_vod = self._open_capture()
+                    continue
+
                 t0 = time.time()
                 ret, frame = cap.read()
                 if ret:
@@ -116,19 +130,19 @@ class LatestFrameReader:
                             time.sleep(delay)
                 else:
                     if is_vod and cap.isOpened():
-                        # Loop VOD / local video files seamlessly
                         cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                         ret2, frame2 = cap.read()
                         if ret2:
                             with self.lock:
                                 self.frame = frame2
                             continue
-                    time.sleep(0.5)
+                    time.sleep(2.0)
                     if self.running:
                         cap.release()
                         cap, is_vod = self._open_capture()
         finally:
-            cap.release()
+            if cap is not None:
+                cap.release()
 
     def read(self):
         with self.lock:

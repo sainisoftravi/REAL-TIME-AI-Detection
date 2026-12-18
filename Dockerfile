@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
     python3-dev \
     build-essential \
+    ca-certificates \
     git \
     nodejs \
     ffmpeg \
@@ -34,7 +35,10 @@ WORKDIR /app
 RUN pip install --no-cache-dir torch torchvision --index-url ${TORCH_INDEX_URL}
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt && \
+    pip uninstall -y onnxruntime || true && \
+    pip install --no-cache-dir --force-reinstall "onnxruntime-gpu>=1.19.0" && \
+    pip install --no-cache-dir -U yt-dlp
 
 COPY backend/ ./backend/
 COPY frontend/ ./frontend/
