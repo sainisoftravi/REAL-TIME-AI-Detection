@@ -1,12 +1,17 @@
 import os
+import re
 import time
 import threading
 import cv2
+
+from backend.config import VIDEOS_DIR
 
 
 def resolve_video_source(url: str) -> tuple[str, bool]:
     """
     Resolves RTSP, local video files, direct HTTP video URLs, or YouTube/web video URLs.
+    For non-live YouTube/web VODs, downloads once into data/videos/ so OpenCV plays reliably
+    without HTTP 403, missing headers, or stream expiry.
     Returns (playable_source, is_file_or_vod).
     """
     src = (url or "").strip()
@@ -24,19 +29,48 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
     if is_web_platform:
         try:
             import yt_dlp
-            ydl_opts = {
-                "format": "best[ext=mp4][height<=1080]/best[height<=1080]/best",
+
+            probe_opts = {
                 "quiet": True,
                 "no_warnings": True,
                 "noplaylist": True,
+                "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
             }
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            with yt_dlp.YoutubeDL(probe_opts) as ydl:
                 info = ydl.extract_info(src, download=False)
-                if "url" in info:
-                    return info["url"], not bool(info.get("is_live", False))
                 if "entries" in info and info["entries"]:
-                    first = info["entries"][0]
-                    return first.get("url", src), not bool(first.get("is_live", False))
+                    info = info["entries"][0]
+
+                is_live = bool(info.get("is_live", False))
+                vid_id = re.sub(r"[^A-Za-z0-9_-]", "", str(info.get("id") or "webvid"))
+
+                if not is_live:
+                    cached_mp4 = os.path.join(VIDEOS_DIR, f"yt_{vid_id}.mp4")
+                    if os.path.exists(cached_mp4) and os.path.getsize(cached_mp4) > 1024:
+                        print(f"[VIDEO] Using cached YouTube video: {cached_mp4}")
+                        return cached_mp4, True
+
+                    print(f"[VIDEO] Downloading YouTube video '{info.get('title', vid_id)}' for AI playback...")
+                    dl_opts = {
+                        "format": "best[ext=mp4][vcodec^=avc1][height<=1080]/best[ext=mp4][height<=1080]/bestvideo[ext=mp4][height<=1080]/best[height<=1080]/best",
+                        "outtmpl": os.path.join(VIDEOS_DIR, f"yt_{vid_id}.%(ext)s"),
+                        "merge_output_format": "mp4",
+                        "quiet": True,
+                        "no_warnings": True,
+                        "noplaylist": True,
+                        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+                    }
+                    with yt_dlp.YoutubeDL(dl_opts) as ydl_dl:
+                        ydl_dl.download([src])
+
+                    if os.path.exists(cached_mp4) and os.path.getsize(cached_mp4) > 1024:
+                        print(f"[VIDEO] Downloaded YouTube video to: {cached_mp4}")
+                        return cached_mp4, True
+
+                # Live stream fallback
+                stream_url = info.get("url")
+                if stream_url:
+                    return stream_url, not is_live
         except Exception as exc:
             print(f"[WARN] yt-dlp failed to resolve '{src}': {exc}")
 
