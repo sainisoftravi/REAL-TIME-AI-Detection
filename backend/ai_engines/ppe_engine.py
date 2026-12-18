@@ -71,8 +71,9 @@ class PPEEngine(BaseAIEngine):
             print(f"[PPE] Loading custom PPE model {custom_path} on {self.device}...")
             self.model = YOLO(custom_path)
         else:
-            world_path = os.path.join(MODELS_DIR, "yolov8s-worldv2.pt")
-            model_ref = world_path if os.path.exists(world_path) else "yolov8s-worldv2.pt"
+            world_name = os.environ.get("WORLD_MODEL_NAME", "yolov8m-worldv2.pt")
+            world_path = os.path.join(MODELS_DIR, world_name)
+            model_ref = world_path if os.path.exists(world_path) else world_name
             try:
                 print(f"[PPE] Custom weights not found; loading YOLO-World ({model_ref}) on {self.device}...")
                 self.model = YOLOWorld(model_ref)
@@ -116,7 +117,7 @@ class PPEEngine(BaseAIEngine):
 
         selected_keys = [k.lower() for k in (options.get("ppe_classes") or DEFAULT_PPE_CLASSES)]
         violations_only = bool(options.get("ppe_violations_only", False))
-        eff_thresh = conf_thresh
+        eff_thresh = float(options.get("world_confidence", conf_thresh)) if self.is_world else conf_thresh
 
         with self.lock:
             if self.is_world:

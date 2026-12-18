@@ -20,11 +20,16 @@
       <div id="videoGrid" class="video-grid"></div>
 
       <div class="panel">
-        <h2>Global Confidence Threshold</h2>
-        <div class="row" style="margin-bottom:0;">
-          <label for="confSlider">Minimum Confidence:</label>
+        <h2>AI Confidence Thresholds</h2>
+        <div class="row">
+          <label for="confSlider" style="min-width:210px;">ANPR / Standard AI (OD, Count, FR):</label>
           <input type="range" id="confSlider" min="20" max="98" value="75" oninput="document.getElementById('confVal').innerText = this.value + '%'" />
           <strong id="confVal" style="color:#00e599; min-width:44px;">75%</strong>
+        </div>
+        <div class="row" style="margin-bottom:0;">
+          <label for="worldConfSlider" style="min-width:210px;">Weapon / Fire / PPE / Custom OD:</label>
+          <input type="range" id="worldConfSlider" min="10" max="90" value="25" oninput="document.getElementById('worldConfVal').innerText = this.value + '%'" />
+          <strong id="worldConfVal" style="color:#ffd700; min-width:44px;">25%</strong>
           <button onclick="saveConfidence()">Apply Confidence</button>
         </div>
       </div>

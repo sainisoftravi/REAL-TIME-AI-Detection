@@ -28,8 +28,15 @@ def create_events_router(manager):
     def update_settings(payload: SettingsPayload):
         val = max(0.10, min(0.99, payload.confidence_threshold))
         manager.cfg["confidence_threshold"] = round(val, 2)
+        if payload.world_confidence is not None:
+            wval = max(0.08, min(0.95, payload.world_confidence))
+            manager.cfg["world_confidence"] = round(wval, 2)
         save_config(manager.cfg)
-        return {"status": "ok", "confidence_threshold": manager.cfg["confidence_threshold"]}
+        return {
+            "status": "ok",
+            "confidence_threshold": manager.cfg["confidence_threshold"],
+            "world_confidence": manager.cfg.get("world_confidence", 0.25),
+        }
 
     @r.post("/detections/clear")
     def clear_detections():

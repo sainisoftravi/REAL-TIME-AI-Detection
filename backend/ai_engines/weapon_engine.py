@@ -57,8 +57,9 @@ class WeaponEngine(BaseAIEngine):
             print(f"[WEAPON] Loading custom model {custom_path} on {self.device}...")
             self.model = YOLO(custom_path)
         else:
-            world_path = os.path.join(MODELS_DIR, "yolov8s-worldv2.pt")
-            model_ref = world_path if os.path.exists(world_path) else "yolov8s-worldv2.pt"
+            world_name = os.environ.get("WORLD_MODEL_NAME", "yolov8m-worldv2.pt")
+            world_path = os.path.join(MODELS_DIR, world_name)
+            model_ref = world_path if os.path.exists(world_path) else world_name
             print(f"[WEAPON] Loading YOLO-World ({model_ref}) on {self.device}...")
             self.model = YOLOWorld(model_ref)
             self.model.set_classes(list(WEAPON_PROMPTS.keys()))
@@ -80,11 +81,12 @@ class WeaponEngine(BaseAIEngine):
             return []
 
         infer_img = enhance_low_light(img)
+        eff_thresh = float(options.get("world_confidence", conf_thresh)) if self.is_world else conf_thresh
 
         with self.lock:
             results = self.model.predict(
                 infer_img,
-                conf=conf_thresh,
+                conf=eff_thresh,
                 iou=0.45,
                 max_det=50,
                 agnostic_nms=True,
@@ -98,7 +100,7 @@ class WeaponEngine(BaseAIEngine):
             names = r.names
             for box in r.boxes:
                 conf = float(box.conf[0])
-                if conf < conf_thresh:
+                if conf < eff_thresh:
                     continue
                 cls_id = int(box.cls[0])
                 raw_name = str(names.get(cls_id, cls_id))

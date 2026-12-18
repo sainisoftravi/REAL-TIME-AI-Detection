@@ -35,6 +35,8 @@ def load_config() -> dict:
     if os.path.exists(CONFIG_PATH):
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             cfg = json.load(f)
+        cfg.setdefault("confidence_threshold", 0.75)
+        cfg.setdefault("world_confidence", 0.25)
         for cam in cfg.get("cameras", []):
             cam.setdefault("enabled", True)
             cam.setdefault("rois", [])
@@ -56,6 +58,7 @@ def load_config() -> dict:
 
     default_cfg = {
         "confidence_threshold": 0.75,
+        "world_confidence": 0.25,
         "cameras": [
             {
                 "id": "cam-1",
@@ -92,3 +95,4 @@ class ROIZonePayload(BaseModel):
 
 class SettingsPayload(BaseModel):
     confidence_threshold: float
+    world_confidence: Optional[float] = None

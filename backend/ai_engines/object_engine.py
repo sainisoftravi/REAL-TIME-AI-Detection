@@ -54,8 +54,9 @@ class ObjectDetectionEngine(BaseAIEngine):
 
     def _get_world_model(self, classes: list[str]):
         if self.world_model is None:
-            world_path = os.path.join(MODELS_DIR, "yolov8s-worldv2.pt")
-            ref = world_path if os.path.exists(world_path) else "yolov8s-worldv2.pt"
+            world_name = os.environ.get("WORLD_MODEL_NAME", "yolov8m-worldv2.pt")
+            world_path = os.path.join(MODELS_DIR, world_name)
+            ref = world_path if os.path.exists(world_path) else world_name
             print(f"[OBJECT] Loading YOLO-World ({ref}) for custom classes: {classes}")
             self.world_model = YOLOWorld(ref)
         cls_tuple = tuple(classes)
@@ -72,7 +73,7 @@ class ObjectDetectionEngine(BaseAIEngine):
         requested = [c.strip().lower() for c in raw_classes if c.strip()]
         use_world = bool(requested and any(c not in self.coco_names for c in requested))
 
-        eff_thresh = conf_thresh
+        eff_thresh = float(options.get("world_confidence", conf_thresh)) if use_world else conf_thresh
         reverse_map = {}
 
         with self.lock:

@@ -43,15 +43,17 @@ class CameraWorker:
         _, buf = cv2.imencode(".jpg", blank)
         return buf.tobytes()
 
-    def _run_engines(self, crop, offset, is_roi: bool, conf_thresh: float):
+    def _run_engines(self, crop, offset, is_roi: bool, conf_thresh: float, world_conf: float):
         results = []
+        opts = dict(self.ai_options or {})
+        opts["world_confidence"] = world_conf
         for ai_type in list(self.ai_modules or []):
             try:
                 engine = self.manager.registry.get(ai_type)
                 if is_roi:
-                    items = engine.infer_roi(crop, offset, conf_thresh, self.ai_options)
+                    items = engine.infer_roi(crop, offset, conf_thresh, opts)
                 else:
-                    items = engine.infer_full(crop, conf_thresh, self.ai_options)
+                    items = engine.infer_full(crop, conf_thresh, opts)
                 results.extend((engine, item) for item in items)
             except Exception as exc:
                 print(f"[WARN] [{self.name}] AI '{ai_type}' inference error: {exc}")
@@ -68,6 +70,7 @@ class CameraWorker:
             clean_frame = frame.copy()
             h, w = frame.shape[:2]
             conf_thresh = float(self.manager.cfg.get("confidence_threshold", 0.75))
+            world_conf = float(self.manager.cfg.get("world_confidence", 0.25))
             polygons = compile_polygons(self.rois, w, h)
 
             all_detections = []  # (engine, item, zone_name, poly_pts)
@@ -85,7 +88,7 @@ class CameraWorker:
                     rx2, ry2 = min(w, rx + rw + pad), min(h, ry + rh + pad)
                     roi_crop = masked[ry1:ry2, rx1:rx2]
 
-                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh):
+                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf):
                         all_detections.append((engine, item, zone_name, poly_pts))
 
                     cv2.fillPoly(overlay, [poly_pts], color)
@@ -102,7 +105,7 @@ class CameraWorker:
                     )
                 cv2.addWeighted(overlay, 0.14, frame, 0.86, 0, frame)
             else:
-                for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh):
+                for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf):
                     all_detections.append((engine, item, "Full Frame", None))
 
             frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}

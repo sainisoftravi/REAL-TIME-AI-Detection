@@ -68,8 +68,9 @@ class FireEngine(BaseAIEngine):
             print(f"[FIRE] Loading custom model {custom_path} on {self.device}...")
             self.model = YOLO(custom_path)
         else:
-            world_path = os.path.join(MODELS_DIR, "yolov8s-worldv2.pt")
-            model_ref = world_path if os.path.exists(world_path) else "yolov8s-worldv2.pt"
+            world_name = os.environ.get("WORLD_MODEL_NAME", "yolov8m-worldv2.pt")
+            world_path = os.path.join(MODELS_DIR, world_name)
+            model_ref = world_path if os.path.exists(world_path) else world_name
             print(f"[FIRE] Loading YOLO-World ({model_ref}) + CV Flame Detector on {self.device}...")
             self.model = YOLOWorld(model_ref)
             self.model.set_classes(list(FIRE_SMOKE_PROMPTS.keys()))
@@ -79,7 +80,7 @@ class FireEngine(BaseAIEngine):
         if img is None or img.size == 0:
             return []
 
-        yolo_conf = min(conf_thresh, 0.25) if self.is_world else conf_thresh
+        yolo_conf = float(options.get("world_confidence", conf_thresh)) if self.is_world else conf_thresh
         with self.lock:
             results = self.model.predict(
                 img,

@@ -22,7 +22,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **Weapon Detection (`weapon`):** Dedicated detection for military & civilian weapons with type identification (`ASSAULT RIFLE (AK-47/AKM/INSAS/M4/TAVOR)`, `SNIPER RIFLE`, `MACHINE GUN / LMG`, `SUBMACHINE GUN (SMG/MP5)`, `HANDGUN / PISTOL`, `SHOTGUN`, `COMBAT KNIFE / DAGGER`, `KUKRI / MACHETE / SWORD`, `GRENADE (HAND/FRAG/SMOKE/FLASHBANG)`).
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
-- **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, and strict global confidence threshold (`20%–98%`) enforced across all AI engines.
+- **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, and independent confidence sliders (`ANPR / Standard AI` vs `Weapon / Fire / PPE / Custom OD` using `yolov8m-worldv2.pt`).
 
 ---
 

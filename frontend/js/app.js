@@ -10,6 +10,8 @@ let scrubbingCamId = null;
 
 document.getElementById('confSlider').addEventListener('mousedown', () => sliderDirty = true);
 document.getElementById('confSlider').addEventListener('mouseup', () => sliderDirty = false);
+document.getElementById('worldConfSlider').addEventListener('mousedown', () => sliderDirty = true);
+document.getElementById('worldConfSlider').addEventListener('mouseup', () => sliderDirty = false);
 
 function setFeedFilter(aiType) {
   activeFeedFilter = aiType;
@@ -188,10 +190,14 @@ function setSelectedPpeOptions(aiOptions) {
 
 async function saveConfidence() {
   const pct = parseInt(document.getElementById('confSlider').value, 10);
+  const wpct = parseInt(document.getElementById('worldConfSlider').value, 10);
   await fetch('/api/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ confidence_threshold: pct / 100.0 })
+    body: JSON.stringify({
+      confidence_threshold: pct / 100.0,
+      world_confidence: wpct / 100.0
+    })
   });
   refreshState();
 }
@@ -475,6 +481,10 @@ async function refreshState() {
       const pct = Math.round((cfg.confidence_threshold || 0.75) * 100);
       document.getElementById('confSlider').value = pct;
       document.getElementById('confVal').innerText = pct + '%';
+
+      const wpct = Math.round((cfg.world_confidence || 0.25) * 100);
+      document.getElementById('worldConfSlider').value = wpct;
+      document.getElementById('worldConfVal').innerText = wpct + '%';
     }
 
     const camContainer = document.getElementById('cameraList');
