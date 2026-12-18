@@ -121,27 +121,39 @@ class TrafficEngine(BaseAIEngine):
                 traj.popleft()
 
             violation_type = None
-            if len(traj) >= 6:
-                _, sx, sy = traj[0]
+            if len(traj) >= 8:
+                t0, sx, sy = traj[0]
+                dt = max(0.1, now - t0)
                 dx, dy = cx - sx, cy - sy
                 dist = math.hypot(dx, dy)
-                if dist >= 28.0:
+                speed = dist / dt  # pixels per second
+                min_dist = max(65.0, 0.70 * v["pw"])
+
+                # Ignore stationary/parked vehicles (jitter or occlusion)
+                if dist >= min_dist and speed >= 35.0:
                     ux, uy = dx / dist, dy / dist
                     dot = ux * dir_vec[0] + uy * dir_vec[1]
 
-                    if "wrong_way" in rules and dot < -0.45:
+                    if "wrong_way" in rules and dot < -0.55:
                         violation_type = "WRONG WAY"
-                    elif "overtake" in rules and abs(dot) < 0.75:
-                        # Lateral lane-shift while passing close to another vehicle
-                        perp_move = abs(dx * (-dir_vec[1]) + dy * dir_vec[0])
-                        if perp_move >= 0.55 * v["pw"]:
-                            for other in vehicles:
-                                if other["tid"] == tid:
-                                    continue
-                                odist = math.hypot(cx - other["center"][0], cy - other["center"][1])
-                                if odist <= 2.3 * max(v["pw"], other["pw"]):
-                                    violation_type = "ILLEGAL OVERTAKE"
-                                    break
+                    elif "overtake" in rules and speed >= 50.0 and dot > -0.2:
+                        # Check for sharp lateral lane-shift compared to first half vs second half of trajectory
+                        mid = len(traj) // 2
+                        _, mx, my = traj[mid]
+                        v1x, v1y = mx - sx, my - sy
+                        v2x, v2y = cx - mx, cy - my
+                        n1, n2 = math.hypot(v1x, v1y), math.hypot(v2x, v2y)
+                        if n1 >= 20.0 and n2 >= 20.0:
+                            heading_cos = (v1x * v2x + v1y * v2y) / (n1 * n2)
+                            perp_move = abs(dx * (-dir_vec[1]) + dy * dir_vec[0])
+                            if heading_cos < 0.88 and perp_move >= 0.80 * v["pw"]:
+                                for other in vehicles:
+                                    if other["tid"] == tid:
+                                        continue
+                                    odist = math.hypot(cx - other["center"][0], cy - other["center"][1])
+                                    if odist <= 2.0 * max(v["pw"], other["pw"]):
+                                        violation_type = "ILLEGAL OVERTAKE"
+                                        break
 
             x1, y1, x2, y2 = v["bbox"]
             if violation_type:

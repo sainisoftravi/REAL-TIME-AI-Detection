@@ -115,7 +115,7 @@ class ParkingEngine(BaseAIEngine):
                     self.dwell_map[tid] = st
                 else:
                     move = math.hypot(cx - st["ax"], cy - st["ay"])
-                    if move > 18.0:
+                    if move > max(22.0, 0.18 * pw):
                         st["ax"], st["ay"] = cx, cy
                         st["start_ts"] = now
                     st["last_ts"] = now
