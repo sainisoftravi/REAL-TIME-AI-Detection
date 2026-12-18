@@ -33,6 +33,12 @@ WEAPON_PROMPTS = {
     "machete": "MACHETE / SWORD",
     "sword": "SWORD",
     "bayonet": "BAYONET / KNIFE",
+    "hand grenade": "HAND GRENADE",
+    "frag grenade": "FRAG GRENADE",
+    "smoke grenade": "SMOKE GRENADE",
+    "flashbang grenade": "FLASHBANG / STUN GRENADE",
+    "rifle grenade": "RIFLE GRENADE",
+    "grenade": "GRENADE",
 }
 
 
