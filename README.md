@@ -11,7 +11,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 
 ## Features
 
-- **Multi-Source Video Support (RTSP, YouTube, HTTP, Local File Upload):** Add live RTSP cameras, paste any **YouTube / web video URL** (`yt-dlp`), paste a direct `.mp4` / `.m3u8` URL, or **upload a local video file** (`.mp4`, `.avi`, `.mkv`, `.mov`) and run any AI use case on it with automatic looping.
+- **Multi-Source Video Support (RTSP, YouTube, HTTP, Local File Upload):** Add live RTSP cameras, paste any **YouTube / web video URL** (`yt-dlp`), paste a direct `.mp4` / `.m3u8` URL, or **upload a local video file** (`.mp4`, `.avi`, `.mkv`, `.mov`) with **Pause/Play, -10s Reverse, +10s Forward, and Timeline Scrollbar Seeking**.
 - **Per-Camera AI Selection:** Assign one or multiple AI pipelines per RTSP stream:
   - **ANPR:** Car/bus & 2-line bike/scooty license plate recognition (`fast-alpr`).
   - **PPE Detection:** Selective per-camera monitoring for **Helmet**, **Jacket / Vest** (with HSV high-visibility neon/orange verification to prevent casual sweater/jacket false positives), **Gloves**, **Shoes / Boots**, and **Mask**.

@@ -12,11 +12,16 @@ def create_events_router(manager):
                 cam_id: getattr(w, "live_counts", {})
                 for cam_id, w in manager.workers.items()
             }
+            playback = {
+                cam_id: w.reader.get_playback_state()
+                for cam_id, w in manager.workers.items()
+            }
             return {
                 "config": manager.cfg,
                 "detections": list(manager.recent_events),
                 "active_workers": list(manager.workers.keys()),
                 "live_counts": live_counts,
+                "playback": playback,
             }
 
     @r.post("/settings")

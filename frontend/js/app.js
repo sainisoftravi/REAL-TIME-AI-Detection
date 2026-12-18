@@ -6,6 +6,7 @@ let sliderDirty = false;
 let lastGridSignature = "";
 let lastFeedSignature = "";
 let focusedCamId = null;
+let scrubbingCamId = null;
 
 document.getElementById('confSlider').addEventListener('mousedown', () => sliderDirty = true);
 document.getElementById('confSlider').addEventListener('mouseup', () => sliderDirty = false);
@@ -362,6 +363,17 @@ function renderVideoGrid(cameras) {
             ? rois.map(r => `<span class="roi-chip">${r.name} <span class="x" title="Delete Zone" onclick="deleteSingleRoi('${c.id}', '${r.id}')">×</span></span>`).join('')
             : `<span style="font-size:11px; color:#6e7681;">Mode: Full Frame Detection (click "+ Add Polygon ROI" to restrict detection zone)</span>`}
         </div>
+        <div class="playback-bar" id="playbackBar-${c.id}">
+          <button class="sec" onclick="playbackCmd('${c.id}', 'step', -10)">⏮ -10s</button>
+          <button class="roi" id="pbToggle-${c.id}" onclick="playbackCmd('${c.id}', 'toggle', 0)">⏸ Pause</button>
+          <button class="sec" onclick="playbackCmd('${c.id}', 'step', 10)">⏭ +10s</button>
+          <input type="range" id="pbSeek-${c.id}" min="0" max="100" step="0.5" value="0"
+            onmousedown="scrubbingCamId='${c.id}'"
+            ontouchstart="scrubbingCamId='${c.id}'"
+            oninput="updateSeekLabel('${c.id}', this.value)"
+            onchange="seekVideoTo('${c.id}', this.value)" />
+          <span class="playback-time" id="pbTime-${c.id}">00:00 / 00:00</span>
+        </div>
         ${(c.ai_modules || []).includes("count") ? `<div class="live-count-bar" id="countBar-${c.id}">Live Count: People: 0 • Vehicles: 0</div>` : ''}
       </div>
     `;
@@ -428,6 +440,7 @@ async function refreshState() {
     renderVideoGrid(currentCameras);
 
     const liveCounts = data.live_counts || {};
+    const playbackMap = data.playback || {};
     currentCameras.forEach(c => {
       const bar = document.getElementById(`countBar-${c.id}`);
       if (bar) {
@@ -437,6 +450,24 @@ async function refreshState() {
           <span>Vehicles: <strong style="color:#00e599;">${lc.vehicles || 0}</strong></span>
           <span style="color:#8b949e; font-weight:400;">(Cars: ${lc.cars || 0} • Bikes: ${lc.bikes || 0} • Bus: ${lc.buses || 0} • Truck: ${lc.trucks || 0} • Bicycle: ${lc.bicycles || 0})</span>
         `;
+      }
+      const pbBar = document.getElementById(`playbackBar-${c.id}`);
+      const pb = playbackMap[c.id];
+      if (pbBar && pb && pb.is_vod) {
+        pbBar.classList.add('visible');
+        const toggleBtn = document.getElementById(`pbToggle-${c.id}`);
+        if (toggleBtn) toggleBtn.innerText = pb.paused ? '▶ Play' : '⏸ Pause';
+        const slider = document.getElementById(`pbSeek-${c.id}`);
+        const timeEl = document.getElementById(`pbTime-${c.id}`);
+        if (slider && pb.duration > 0) {
+          slider.max = pb.duration;
+          if (scrubbingCamId !== c.id) {
+            slider.value = pb.position;
+            if (timeEl) timeEl.innerText = `${fmtTime(pb.position)} / ${fmtTime(pb.duration)}`;
+          }
+        }
+      } else if (pbBar) {
+        pbBar.classList.remove('visible');
       }
     });
 
@@ -478,6 +509,35 @@ async function refreshState() {
   } catch (e) {
     console.error(e);
   }
+}
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function updateSeekLabel(camId, val) {
+  const slider = document.getElementById(`pbSeek-${camId}`);
+  const timeEl = document.getElementById(`pbTime-${camId}`);
+  if (timeEl && slider) {
+    timeEl.innerText = `${fmtTime(val)} / ${fmtTime(slider.max)}`;
+  }
+}
+
+async function seekVideoTo(camId, val) {
+  await playbackCmd(camId, 'seek', parseFloat(val));
+  scrubbingCamId = null;
+}
+
+async function playbackCmd(camId, action, value) {
+  await fetch(`/api/cameras/${camId}/playback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, value })
+  });
+  refreshState();
 }
 
 setInterval(refreshState, 1200);

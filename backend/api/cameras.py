@@ -3,6 +3,7 @@ import json
 import uuid
 import shutil
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from pydantic import BaseModel
 
 from backend.config import (
     AVAILABLE_AI_MODULES,
@@ -12,6 +13,11 @@ from backend.config import (
     ROIZonePayload,
     save_config,
 )
+
+
+class PlaybackPayload(BaseModel):
+    action: str  # "toggle" | "pause" | "play" | "seek" | "step"
+    value: float = 0.0
 
 
 def create_cameras_router(manager):
@@ -105,6 +111,26 @@ def create_cameras_router(manager):
                 manager.sync_workers()
                 return {"status": "ok", "enabled": cam["enabled"]}
         raise HTTPException(status_code=404, detail="Camera not found")
+
+    @r.post("/{cam_id}/playback")
+    def control_playback(cam_id: str, payload: PlaybackPayload):
+        worker = manager.workers.get(cam_id)
+        if not worker:
+            raise HTTPException(status_code=404, detail="Active worker not found")
+        act = payload.action.lower()
+        if act == "toggle":
+            worker.reader.toggle_pause()
+        elif act == "pause":
+            worker.reader.set_paused(True)
+        elif act == "play":
+            worker.reader.set_paused(False)
+        elif act == "seek":
+            worker.reader.seek_seconds(payload.value)
+        elif act == "step":
+            worker.reader.step_seconds(payload.value)
+        else:
+            raise HTTPException(status_code=400, detail="Invalid playback action")
+        return {"status": "ok", "playback": worker.reader.get_playback_state()}
 
     @r.post("/upload_video")
     async def upload_video_source(

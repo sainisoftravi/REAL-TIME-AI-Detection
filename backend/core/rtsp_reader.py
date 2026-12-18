@@ -80,19 +80,27 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
             print(f"[WARN] yt-dlp failed to resolve '{src}': {exc}")
             return "", False
 
-    # Direct HTTP(S) video link (.mp4, .m3u8, etc.)
     is_vod = not lower.endswith(".m3u8")
     return src, is_vod
 
 
 class LatestFrameReader:
-    """Thread-safe reader for RTSP streams, YouTube/HTTP URLs, and local video files."""
+    """Thread-safe reader for RTSP streams, YouTube/HTTP URLs, and local video files with VOD seek/pause."""
 
     def __init__(self, url: str):
         self.url = url
         self.frame = None
         self.running = True
         self.lock = threading.Lock()
+        self.ctrl_lock = threading.Lock()
+
+        self.is_vod = False
+        self.paused = False
+        self.fps = 25.0
+        self.total_frames = 0
+        self.current_frame = 0
+        self._seek_frame: int | None = None
+
         self.thread = threading.Thread(target=self._update, daemon=True)
         self.thread.start()
 
@@ -105,7 +113,50 @@ class LatestFrameReader:
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         else:
             cap = cv2.VideoCapture(playable)
+
+        with self.ctrl_lock:
+            self.is_vod = is_vod
+            if is_vod and cap.isOpened():
+                fps = cap.get(cv2.CAP_PROP_FPS)
+                self.fps = fps if (fps and 1.0 <= fps <= 60.0) else 25.0
+                self.total_frames = max(0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+                self.current_frame = 0
         return cap, is_vod
+
+    def set_paused(self, paused: bool):
+        with self.ctrl_lock:
+            self.paused = paused
+            return self.paused
+
+    def toggle_pause(self) -> bool:
+        with self.ctrl_lock:
+            self.paused = not self.paused
+            return self.paused
+
+    def seek_seconds(self, seconds: float):
+        with self.ctrl_lock:
+            if not self.is_vod or self.total_frames <= 0:
+                return
+            target = int(max(0.0, seconds) * self.fps)
+            self._seek_frame = max(0, min(self.total_frames - 1, target))
+
+    def step_seconds(self, delta_seconds: float):
+        with self.ctrl_lock:
+            if not self.is_vod or self.total_frames <= 0:
+                return
+            cur_sec = self.current_frame / max(1.0, self.fps)
+            target = int(max(0.0, cur_sec + delta_seconds) * self.fps)
+            self._seek_frame = max(0, min(self.total_frames - 1, target))
+
+    def get_playback_state(self) -> dict:
+        with self.ctrl_lock:
+            fps = max(1.0, self.fps)
+            return {
+                "is_vod": self.is_vod,
+                "paused": self.paused,
+                "position": round(self.current_frame / fps, 2),
+                "duration": round(self.total_frames / fps, 2) if self.total_frames > 0 else 0.0,
+            }
 
     def _update(self):
         cap, is_vod = self._open_capture()
@@ -117,15 +168,37 @@ class LatestFrameReader:
                         cap, is_vod = self._open_capture()
                     continue
 
+                seek_target = None
+                is_paused = False
+                with self.ctrl_lock:
+                    if self._seek_frame is not None:
+                        seek_target = self._seek_frame
+                        self._seek_frame = None
+                    is_paused = self.paused
+
+                if seek_target is not None and is_vod:
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, seek_target)
+                    ret_s, frame_s = cap.read()
+                    if ret_s:
+                        with self.lock:
+                            self.frame = frame_s
+                        with self.ctrl_lock:
+                            self.current_frame = seek_target
+                    continue
+
+                if is_paused and is_vod:
+                    time.sleep(0.05)
+                    continue
+
                 t0 = time.time()
                 ret, frame = cap.read()
                 if ret:
                     with self.lock:
                         self.frame = frame
                     if is_vod:
-                        fps = cap.get(cv2.CAP_PROP_FPS)
-                        fps = fps if (fps and 1.0 <= fps <= 60.0) else 25.0
-                        delay = max(0.0, (1.0 / fps) - (time.time() - t0))
+                        with self.ctrl_lock:
+                            self.current_frame = int(cap.get(cv2.CAP_PROP_POS_FRAMES) or (self.current_frame + 1))
+                        delay = max(0.0, (1.0 / max(1.0, self.fps)) - (time.time() - t0))
                         if delay > 0:
                             time.sleep(delay)
                 else:
@@ -135,6 +208,8 @@ class LatestFrameReader:
                         if ret2:
                             with self.lock:
                                 self.frame = frame2
+                            with self.ctrl_lock:
+                                self.current_frame = 0
                             continue
                     time.sleep(2.0)
                     if self.running:
