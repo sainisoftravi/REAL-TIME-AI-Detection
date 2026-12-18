@@ -181,15 +181,30 @@ class CameraWorker:
             elif (now_draw - self._recent_draw_ts) <= 0.35:
                 drawn_this_frame = self._recent_draw_boxes
 
+            font_scale = max(0.36, min(0.62, h / 1150.0))
+            font_thick = 1 if h < 720 else 2
+
             for x1, y1, x2, y2, color, ai_type, lbl_txt, conf_val in drawn_this_frame:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
                 if lbl_txt:
                     label = f"[{ai_type.upper()}] {lbl_txt} ({conf_val:.0%})"
-                    lbl_y1 = min(h - 26, y2 + 4)
-                    lbl_y2 = min(h, y2 + 30)
-                    lbl_x2 = min(w, x1 + max(120, len(label) * 12))
-                    cv2.rectangle(frame, (x1, lbl_y1), (lbl_x2, lbl_y2), color, -1)
-                    cv2.putText(frame, label, (x1 + 4, lbl_y2 - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 0, 0), 2)
+                    (tw, th), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, font_thick)
+                    box_h = th + baseline + 8
+                    lbl_y1 = min(max(0, h - box_h), y2 + 2)
+                    lbl_y2 = min(h, lbl_y1 + box_h)
+                    lbl_x1 = max(0, min(x1, w - tw - 8))
+                    lbl_x2 = min(w, lbl_x1 + tw + 8)
+                    cv2.rectangle(frame, (lbl_x1, lbl_y1), (lbl_x2, lbl_y2), color, -1)
+                    cv2.putText(
+                        frame,
+                        label,
+                        (lbl_x1 + 4, lbl_y2 - baseline - 3),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        font_scale,
+                        (0, 0, 0),
+                        font_thick,
+                        cv2.LINE_AA,
+                    )
 
             if "count" in (self.ai_modules or []):
                 c = self.live_counts
@@ -238,14 +253,17 @@ class CameraWorker:
             hud_text = f"{self.name} | {fps:.1f} FPS | {roi_tag} | AI: {ai_tag}"
             if loading_ais:
                 hud_text += f" (Loading {','.join(loading_ais)}...)"
+            hud_scale = max(0.45, min(0.72, h / 950.0))
+            hud_thick = 1 if h < 600 else 2
             cv2.putText(
                 frame,
                 hud_text,
-                (18, 36),
+                (14, max(24, int(34 * (h / 720.0)))),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.72,
+                hud_scale,
                 (0, 215, 255) if loading_ais else (0, 255, 0),
-                2,
+                hud_thick,
+                cv2.LINE_AA,
             )
 
             out_view = cv2.resize(frame, (960, 540))
