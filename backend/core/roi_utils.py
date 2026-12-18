@@ -185,3 +185,22 @@ def extract_face_and_context(clean_frame, bbox, label: str = "", conf: float = 0
         context_img = np.vstack((header_bar, context_img))
 
     return face_crop, context_img
+
+
+_GAMMA_LUT_NIGHT = np.array([((i / 255.0) ** (1.0 / 1.65)) * 255 for i in range(256)], dtype=np.uint8)
+
+
+def enhance_low_light(img):
+    """Automatically brightens and boosts local contrast (Gamma + CLAHE) on dark/night frames."""
+    if img is None or img.size == 0:
+        return img
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    if float(gray.mean()) >= 85.0:
+        return img
+
+    gamma_img = cv2.LUT(img, _GAMMA_LUT_NIGHT)
+    lab = cv2.cvtColor(gamma_img, cv2.COLOR_BGR2LAB)
+    l_ch, a_ch, b_ch = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+    l_eq = clahe.apply(l_ch)
+    return cv2.cvtColor(cv2.merge((l_eq, a_ch, b_ch)), cv2.COLOR_LAB2BGR)

@@ -4,7 +4,7 @@ from ultralytics import YOLO, YOLOWorld
 
 from backend.config import MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
-from backend.core.roi_utils import extract_subject_and_context
+from backend.core.roi_utils import extract_subject_and_context, enhance_low_light
 
 # Specific prompts covering Indian/International military & civilian weapons
 WEAPON_PROMPTS = {
@@ -79,9 +79,11 @@ class WeaponEngine(BaseAIEngine):
         if img is None or img.size == 0:
             return []
 
+        infer_img = enhance_low_light(img)
+
         with self.lock:
             results = self.model.predict(
-                img,
+                infer_img,
                 conf=conf_thresh,
                 iou=0.45,
                 max_det=50,
