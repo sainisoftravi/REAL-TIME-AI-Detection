@@ -55,7 +55,7 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
 
                     print(f"[VIDEO] Downloading YouTube video '{info.get('title', vid_id)}' for AI playback...")
                     dl_opts = {
-                        "format": "bv*[height<=1080]/b[height<=1080]/bv*/b",
+                        "format": "bv*[height<=720][ext=mp4]/b[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/bv*/b",
                         "outtmpl": os.path.join(VIDEOS_DIR, f"yt_{vid_id}.%(ext)s"),
                         "quiet": True,
                         "no_warnings": True,

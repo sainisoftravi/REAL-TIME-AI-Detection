@@ -9,6 +9,9 @@ class AIRegistry:
         self._lock = threading.Lock()
         self._engines: dict[str, BaseAIEngine] = {}
 
+    def is_loaded(self, ai_type: str) -> bool:
+        return ai_type in self._engines
+
     def get(self, ai_type: str) -> BaseAIEngine:
         with self._lock:
             if ai_type not in self._engines:

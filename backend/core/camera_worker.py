@@ -33,6 +33,14 @@ class CameraWorker:
         self._last_recorded_counts = None
         self._last_count_record_ts = 0.0
 
+        # Preload AI models in background so video/RTSP displays immediately without blocking
+        if self.ai_modules:
+            threading.Thread(
+                target=self.manager.registry.preload,
+                args=(list(self.ai_modules),),
+                daemon=True,
+            ).start()
+
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
 
@@ -48,6 +56,8 @@ class CameraWorker:
         opts = dict(self.ai_options or {})
         opts["world_confidence"] = world_conf
         for ai_type in list(self.ai_modules or []):
+            if not self.manager.registry.is_loaded(ai_type):
+                continue
             try:
                 engine = self.manager.registry.get(ai_type)
                 if is_roi:
@@ -219,14 +229,18 @@ class CameraWorker:
 
             fps = 1.0 / max(time.time() - start_t, 1e-5)
             roi_tag = f"{len(polygons)} ROI" if polygons else "FULL"
+            loading_ais = [m.upper() for m in (self.ai_modules or []) if not self.manager.registry.is_loaded(m)]
             ai_tag = "+".join(m.upper() for m in (self.ai_modules or [])) or "NONE"
+            hud_text = f"{self.name} | {fps:.1f} FPS | {roi_tag} | AI: {ai_tag}"
+            if loading_ais:
+                hud_text += f" (Loading {','.join(loading_ais)}...)"
             cv2.putText(
                 frame,
-                f"{self.name} | {fps:.1f} FPS | {roi_tag} | AI: {ai_tag}",
+                hud_text,
                 (18, 36),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.72,
-                (0, 255, 0),
+                (0, 215, 255) if loading_ais else (0, 255, 0),
                 2,
             )
 
