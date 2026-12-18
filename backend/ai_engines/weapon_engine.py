@@ -6,39 +6,33 @@ from backend.config import MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_subject_and_context, enhance_low_light
 
-# Specific prompts covering Indian/International military & civilian weapons
+# Balanced visual category prompts (avoids specific brand/model bias like MP5)
+# covering firearms, blades, grenades, and aerial/heavy military threats.
 WEAPON_PROMPTS = {
-    "AK-47 assault rifle": "ASSAULT RIFLE (AK-47/AKM)",
-    "AKM rifle": "ASSAULT RIFLE (AK-47/AKM)",
-    "INSAS rifle": "ASSAULT RIFLE (INSAS)",
-    "M4A1 carbine": "CARBINE / ASSAULT RIFLE (M4/AR-15)",
-    "Tavor bullpup rifle": "BULLPUP RIFLE (TAVOR)",
-    "military assault rifle": "ASSAULT RIFLE",
+    "assault rifle": "ASSAULT RIFLE",
     "rifle": "RIFLE",
     "sniper rifle": "SNIPER RIFLE",
     "machine gun": "MACHINE GUN / LMG",
-    "light machine gun": "MACHINE GUN / LMG",
     "submachine gun": "SUBMACHINE GUN (SMG)",
-    "MP5 submachine gun": "SUBMACHINE GUN (MP5)",
     "shotgun": "SHOTGUN",
-    "handgun pistol": "HANDGUN / PISTOL",
-    "glock pistol": "HANDGUN / PISTOL",
+    "handgun": "HANDGUN / PISTOL",
+    "pistol": "HANDGUN / PISTOL",
     "revolver": "HANDGUN / REVOLVER",
-    "gun": "GUN / FIREARM",
-    "firearm": "GUN / FIREARM",
     "combat knife": "COMBAT KNIFE",
-    "hunting knife": "COMBAT KNIFE",
     "dagger": "DAGGER / KNIFE",
-    "kukri knife": "KUKRI / MACHETE",
     "machete": "MACHETE / SWORD",
     "sword": "SWORD",
-    "bayonet": "BAYONET / KNIFE",
     "hand grenade": "HAND GRENADE",
     "frag grenade": "FRAG GRENADE",
     "smoke grenade": "SMOKE GRENADE",
     "flashbang grenade": "FLASHBANG / STUN GRENADE",
-    "rifle grenade": "RIFLE GRENADE",
-    "grenade": "GRENADE",
+    "rocket launcher": "ROCKET LAUNCHER / RPG",
+    "missile": "MISSILE / ROCKET",
+    "fighter jet": "FIGHTER JET / AIRCRAFT",
+    "military aircraft": "FIGHTER JET / AIRCRAFT",
+    "quadcopter drone": "DRONE / UAV",
+    "military drone": "DRONE / UAV",
+    "military tank": "TANK / ARMORED VEHICLE",
 }
 
 
