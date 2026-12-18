@@ -16,7 +16,7 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR, VIDEOS_DIR):
     os.makedirs(d, exist_ok=True)
 
-AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire", "weapon", "emotion", "behavior", "traffic", "parking"]
+AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire", "weapon", "emotion", "behavior", "traffic", "parking", "intrusion"]
 
 DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
 
@@ -42,6 +42,7 @@ DEFAULT_AI_OPTIONS = {
     "parking_rules": ["no_parking", "wrong_parking"],
     "parking_dwell_sec": 10,
     "parking_anpr": True,
+    "intrusion_targets": ["person"],
     "fr_threshold": 0.45,
 }
 

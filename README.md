@@ -24,6 +24,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **Behavior & Fight Instigator Detection (`behavior`):** Tracks groups of people via `yolo11s-pose.pt` + `ByteTrack`, detects sudden fighting/strikes, identifies **`INSTIGATOR: PERSON #X (STARTED FIRST)`** from a rolling 5s timeline, and saves pre-fight + fight MP4 clips.
   - **Traffic Violations + ANPR (`traffic`):** Detects **Wrong-Way** and **Illegal Overtake** with configurable allowed traffic direction (`Up`, `Down`, `Left`, `Right`) and automatic **ANPR** plate capture on violators.
   - **No-Parking & Wrong-Parking + ANPR (`parking`):** Tracks stationary vehicle dwell time (`5s–60s`) in No-Parking zones and multi-slot straddling (`WRONG PARKING`) with automatic **ANPR** plate capture.
+  - **Virtual Laser Fencing / Intrusion (`intrusion`):** Draw **1 or multiple Polygon ROIs** per camera; triggers immediate **`INTRUSION`** alerts with person/vehicle/animal close-up picture, full context picture, and H.264 MP4 clip whenever someone enters any fenced zone.
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
 - **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, 1-click Picture/Clip downloads, automatic **Night (Low-Light) & Heavy-Light/Glare** frame normalization across all AI models, and independent confidence sliders.
@@ -47,6 +48,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 | [PLAN_FIRE_WEAPON.md](PLAN_FIRE_WEAPON.md) | Fire, Smoke & Multi-Type Weapon Detection plan |
 | [PLAN_BEHAVIOR_EMOTION_FIGHT.md](PLAN_BEHAVIOR_EMOTION_FIGHT.md) | Emotion (Mood) & Group Fight Instigator Detection plan |
 | [PLAN_TRAFFIC_PARKING_ANPR.md](PLAN_TRAFFIC_PARKING_ANPR.md) | Wrong-Way, Overtake & No-Parking + ANPR plan |
+| [PLAN_INTRUSION_FENCING.md](PLAN_INTRUSION_FENCING.md) | Virtual Laser Fencing / Multi-ROI Intrusion plan |
 | [INSTALLATION.md](INSTALLATION.md) | Host setup & Docker deployment guide |
 
 ---

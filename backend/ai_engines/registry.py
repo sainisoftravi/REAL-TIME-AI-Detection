@@ -53,6 +53,9 @@ class AIRegistry:
                     elif ai_type == "parking":
                         from backend.ai_engines.parking_engine import ParkingEngine
                         self._engines[ai_type] = ParkingEngine(registry=self)
+                    elif ai_type == "intrusion":
+                        from backend.ai_engines.intrusion_engine import IntrusionEngine
+                        self._engines[ai_type] = IntrusionEngine()
                     else:
                         raise ValueError(f"Unknown AI module: {ai_type}")
                     self._errors.pop(ai_type, None)

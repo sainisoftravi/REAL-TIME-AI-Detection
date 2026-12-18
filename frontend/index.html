@@ -61,6 +61,7 @@
           <label><input type="checkbox" name="aiMod" value="behavior" /> Behavior / Fight (Instigator)</label>
           <label><input type="checkbox" name="aiMod" value="traffic" onchange="toggleTrafficOptionsVisibility()" /> Traffic (Wrong-Way / Overtake)</label>
           <label><input type="checkbox" name="aiMod" value="parking" onchange="toggleParkingOptionsVisibility()" /> Parking (No-Parking / Wrong-Slot)</label>
+          <label><input type="checkbox" name="aiMod" value="intrusion" onchange="toggleIntrusionOptionsVisibility()" /> Laser Fence / Intrusion (Multi-ROI)</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
           <strong style="color:#ff7b72;">PPE Compliance Rules (With / Without):</strong>
@@ -154,6 +155,12 @@
           </div>
           <label><input type="checkbox" id="parkingAnpr" checked /> Auto-Read Number Plate (ANPR)</label>
         </div>
+        <div id="intrusionOptionsRow" class="ai-selector" style="display:none; border-color:#ff004466;">
+          <strong style="color:#ff6b8b;">Laser Fence / Intrusion Targets (Draw 1 or more Polygon ROIs on video):</strong>
+          <label><input type="checkbox" name="intrusionTarget" value="person" checked /> Person</label>
+          <label><input type="checkbox" name="intrusionTarget" value="vehicle" /> Vehicle (Car/Bike/Bus/Truck)</label>
+          <label><input type="checkbox" name="intrusionTarget" value="animal" /> Animal</label>
+        </div>
         <div id="cameraList"></div>
       </div>
 
@@ -186,6 +193,7 @@
         <button class="sec" data-filter="behavior" onclick="setFeedFilter('behavior')">Behavior/Fight</button>
         <button class="sec" data-filter="traffic" onclick="setFeedFilter('traffic')">Traffic</button>
         <button class="sec" data-filter="parking" onclick="setFeedFilter('parking')">Parking</button>
+        <button class="sec" data-filter="intrusion" onclick="setFeedFilter('intrusion')">Intrusion</button>
       </div>
       <div class="feed-list" id="plateFeed"></div>
     </div>

@@ -45,6 +45,26 @@ function setSelectedAiModules(modules) {
   toggleCountOptionsVisibility();
   toggleTrafficOptionsVisibility();
   toggleParkingOptionsVisibility();
+  toggleIntrusionOptionsVisibility();
+}
+
+function toggleIntrusionOptionsVisibility() {
+  const checked = document.querySelector('input[name="aiMod"][value="intrusion"]')?.checked;
+  const row = document.getElementById('intrusionOptionsRow');
+  if (row) row.style.display = checked ? 'flex' : 'none';
+}
+
+function getSelectedIntrusionOptions() {
+  const intrusion_targets = [];
+  document.querySelectorAll('input[name="intrusionTarget"]:checked').forEach(el => intrusion_targets.push(el.value));
+  return { intrusion_targets: intrusion_targets.length ? intrusion_targets : ['person'] };
+}
+
+function setSelectedIntrusionOptions(aiOptions) {
+  const opts = aiOptions || {};
+  const defaults = ['person'];
+  const set = new Set(opts.intrusion_targets && opts.intrusion_targets.length ? opts.intrusion_targets : defaults);
+  document.querySelectorAll('input[name="intrusionTarget"]').forEach(el => { el.checked = set.has(el.value); });
 }
 
 function toggleTrafficOptionsVisibility() {
@@ -281,7 +301,8 @@ async function saveCamera() {
   const cntOpts = getSelectedCountOptions();
   const trfOpts = getSelectedTrafficOptions();
   const prkOpts = getSelectedParkingOptions();
-  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts, trfOpts, prkOpts);
+  const intOpts = getSelectedIntrusionOptions();
+  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts, trfOpts, prkOpts, intOpts);
   if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
 
   if (id) {
@@ -321,6 +342,7 @@ function startEditCamera(id) {
   setSelectedCountOptions(cam.ai_options || {});
   setSelectedTrafficOptions(cam.ai_options || {});
   setSelectedParkingOptions(cam.ai_options || {});
+  setSelectedIntrusionOptions(cam.ai_options || {});
   document.getElementById('saveCamBtn').innerText = "Update Camera";
   document.getElementById('cancelEditBtn').style.display = "inline-block";
 }
@@ -335,6 +357,7 @@ function resetCamForm() {
   setSelectedCountOptions({});
   setSelectedTrafficOptions({});
   setSelectedParkingOptions({});
+  setSelectedIntrusionOptions({});
   document.getElementById('saveCamBtn').innerText = "+ Add URL Source";
   document.getElementById('cancelEditBtn').style.display = "none";
 }
@@ -352,7 +375,7 @@ async function uploadVideoSource() {
   try {
     const name = document.getElementById('camName').value.trim();
     const ai_modules = getSelectedAiModules();
-    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions(), getSelectedTrafficOptions(), getSelectedParkingOptions());
+    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions(), getSelectedTrafficOptions(), getSelectedParkingOptions(), getSelectedIntrusionOptions());
 
     const fd = new FormData();
     fd.append('name', name);
