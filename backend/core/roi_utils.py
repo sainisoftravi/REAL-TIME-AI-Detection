@@ -188,19 +188,35 @@ def extract_face_and_context(clean_frame, bbox, label: str = "", conf: float = 0
 
 
 _GAMMA_LUT_NIGHT = np.array([((i / 255.0) ** (1.0 / 1.65)) * 255 for i in range(256)], dtype=np.uint8)
+_GAMMA_LUT_BRIGHT = np.array([((i / 255.0) ** (1.0 / 0.68)) * 255 for i in range(256)], dtype=np.uint8)
 
 
-def enhance_low_light(img):
-    """Automatically brightens and boosts local contrast (Gamma + CLAHE) on dark/night frames."""
+def normalize_lighting(img):
+    """
+    Automatically normalizes both low-light/night frames (Gamma 1.65 + CLAHE)
+    and heavy-light/overexposed/glare frames (Gamma 0.68 + CLAHE) for all AI models.
+    """
     if img is None or img.size == 0:
         return img
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    if float(gray.mean()) >= 85.0:
+    mean_luma = float(gray.mean())
+    glare_ratio = float(np.count_nonzero(gray >= 235)) / float(max(1, gray.size))
+
+    if mean_luma < 85.0:
+        adjusted = cv2.LUT(img, _GAMMA_LUT_NIGHT)
+        clip = 2.5
+    elif mean_luma > 180.0 or glare_ratio > 0.18:
+        adjusted = cv2.LUT(img, _GAMMA_LUT_BRIGHT)
+        clip = 1.8
+    else:
         return img
 
-    gamma_img = cv2.LUT(img, _GAMMA_LUT_NIGHT)
-    lab = cv2.cvtColor(gamma_img, cv2.COLOR_BGR2LAB)
+    lab = cv2.cvtColor(adjusted, cv2.COLOR_BGR2LAB)
     l_ch, a_ch, b_ch = cv2.split(lab)
-    clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+    clahe = cv2.createCLAHE(clipLimit=clip, tileGridSize=(8, 8))
     l_eq = clahe.apply(l_ch)
     return cv2.cvtColor(cv2.merge((l_eq, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+
+
+# Backward-compatible alias
+enhance_low_light = normalize_lighting

@@ -7,7 +7,7 @@ import numpy as np
 from backend.core.rtsp_reader import LatestFrameReader
 from backend.core.tracker import EventTrackManager
 from backend.core.clip_recorder import ClipBuffer
-from backend.core.roi_utils import compile_polygons
+from backend.core.roi_utils import compile_polygons, normalize_lighting
 
 
 class CameraWorker:
@@ -55,15 +55,19 @@ class CameraWorker:
         results = []
         opts = dict(self.ai_options or {})
         opts["world_confidence"] = world_conf
-        for ai_type in list(self.ai_modules or []):
+        active_mods = list(self.ai_modules or [])
+        norm_crop = normalize_lighting(crop) if any(m != "fire" for m in active_mods) else crop
+
+        for ai_type in active_mods:
             if not self.manager.registry.is_loaded(ai_type):
                 continue
             try:
                 engine = self.manager.registry.get(ai_type)
+                target_img = crop if ai_type == "fire" else norm_crop
                 if is_roi:
-                    items = engine.infer_roi(crop, offset, conf_thresh, opts)
+                    items = engine.infer_roi(target_img, offset, conf_thresh, opts)
                 else:
-                    items = engine.infer_full(crop, conf_thresh, opts)
+                    items = engine.infer_full(target_img, conf_thresh, opts)
                 results.extend((engine, item) for item in items)
             except Exception as exc:
                 print(f"[WARN] [{self.name}] AI '{ai_type}' inference error: {exc}")
