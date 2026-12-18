@@ -78,8 +78,11 @@ class MultiCameraAIManager:
             else:
                 worker.name = desired[cam_id]["name"]
                 worker.rois = desired[cam_id].get("rois", [])
-                worker.ai_modules = desired[cam_id].get("ai_modules", ["anpr"])
+                new_ais = desired[cam_id].get("ai_modules", ["anpr"])
+                worker.ai_modules = new_ais
                 worker.ai_options = desired[cam_id].get("ai_options", {})
+                if any(not self.registry.is_loaded(m) for m in new_ais):
+                    threading.Thread(target=self.registry.preload, args=(list(new_ais),), daemon=True).start()
 
         for cam_id, cam_cfg in desired.items():
             if cam_id not in self.workers:
