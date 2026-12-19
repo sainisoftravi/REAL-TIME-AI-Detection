@@ -6,6 +6,7 @@ from collections import deque
 import cv2
 
 from backend.config import SAVE_DIR, load_config
+from backend.core import db
 from backend.ai_engines.registry import AIRegistry
 from backend.core.camera_worker import CameraWorker
 
@@ -14,10 +15,12 @@ class MultiCameraAIManager:
     """Manages shared GPU AI engines and all active CameraWorkers."""
 
     def __init__(self):
+        db.init_db()
         self.cfg = load_config()
         self.state_lock = threading.Lock()
         self.workers: dict[str, CameraWorker] = {}
-        self.recent_events = deque(maxlen=80)
+        past_events, _ = db.query_events(limit=80)
+        self.recent_events = deque(past_events, maxlen=80)
         self.registry = AIRegistry()
 
         needed_ais = sorted({
@@ -57,6 +60,11 @@ class MultiCameraAIManager:
             "vehicle_url": f"/captures/{context_file}",
             "video_url": f"/captures/{video_file}",
         }
+
+        try:
+            event_obj["id"] = db.insert_event(event_obj)
+        except Exception as exc:
+            print(f"[DB] Failed to persist detection event: {exc}")
 
         with self.state_lock:
             self.recent_events.appendleft(event_obj)

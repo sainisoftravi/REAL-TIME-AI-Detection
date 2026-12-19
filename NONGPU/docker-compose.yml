@@ -14,3 +14,17 @@ services:
       - INFER_STRIDE=${INFER_STRIDE:-3}
     volumes:
       - ./data:/app/data
+
+  frontend-next-cpu:
+    build:
+      context: ./frontend-next
+      dockerfile: Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://127.0.0.1:8090
+    container_name: realtime-ai-nongpu-pro-ui
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - BACKEND_INTERNAL_URL=http://127.0.0.1:8090
+    depends_on:
+      - realtime-ai-cpu

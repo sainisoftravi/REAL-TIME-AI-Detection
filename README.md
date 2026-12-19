@@ -28,7 +28,12 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
   - **2-Lane IN / OUT Person & Vehicle Counter (`in_out`):** Mark Polygon ROIs as **`IN Lane`** or **`OUT Lane`** (or use the automatic center tripwire line); tracks People & Vehicles via `ByteTrack` without double-counting, shows live `IN` / `OUT` / `NET` counts with **`Reset IN/OUT`**, and saves crossing pictures + MP4 clips.
 - **Multi-Polygon ROI Zones:** Draw and name multiple detection zones per camera directly on the live video feed.
 - **Live Annotated Video & Rolling MP4 Clips:** View live bounding boxes/labels and automatically save H.264 MP4 event clips around each detection.
-- **Interactive Inspection Modal & Responsive UI:** Mobile, tablet, and desktop responsive dashboard with pan/zoom captured images, MP4 clip player, 1-click Picture/Clip downloads, automatic **Night (Low-Light) & Heavy-Light/Glare** frame normalization across all AI models, and independent confidence sliders.
+- **Enterprise Next.js 15 Pro UI (`:3000`) + Legacy Fallback (`:8090`):** Dark NOC Command Center built with **Next.js 15, TypeScript, Tailwind CSS, and Recharts**, featuring:
+  - **Executive Dashboard (`/`):** Live KPI cards, hourly & AI-module charts, `1×1`–`4×4` Multi-Camera Wall, and real-time Alert Ticker.
+  - **Camera & AI Management (`/cameras`):** Interactive **Polygon ROI & IN/OUT Lane Studio**, **13-AI Module Configurator**, and VOD playback controls.
+  - **Detection & Evidence Archive (`/detections`):** SQLite-persisted history with search, multi-filter, Pan/Zoom + MP4 **Inspector Modal**, Verify / False-Positive tagging, and **CSV Export**.
+  - **Face Gallery (`/faces`) & User Management (`/users`):** Role-Based Access Control (`Admin`, `Operator`, `Viewer` with JWT auth; default `admin` / `admin123`).
+  - **System Settings (`/settings`):** Confidence sliders, GPU/CPU/RAM/Disk telemetry, and auto-cleanup retention.
 
 ---
 
@@ -44,7 +49,9 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 | [backend/core/](backend/core/camera_worker.py) | RTSP reader, ROI polygon utils, event tracker, H.264 MP4 clip recorder |
 | [backend/ai_engines/](backend/ai_engines/registry.py) | Modular AI engines: `anpr_engine.py`, `ppe_engine.py`, `object_engine.py`, `fr_engine.py` |
 | [backend/api/](backend/api/cameras.py) | REST & MJPEG endpoints for streams, cameras, ROIs, events, and FR gallery |
-| [frontend/](frontend/index.html) | Modular UI (live grid, ROI drawer, AI selector, FR enrollment, zoom/MP4 modal) |
+| [frontend-next/](frontend-next/package.json) | **Next.js 15 Pro UI** (Dashboard, Cameras, Detections, FR Gallery, User RBAC, Settings on `:3000`) |
+| [frontend/](frontend/index.html) | Legacy single-page UI fallback on `:8090` |
+| [PLAN_NEXTJS_PRO_UI.md](PLAN_NEXTJS_PRO_UI.md) | Next.js 15 Pro UI, RBAC & SQLite persistence plan |
 | [PLAN.md](PLAN.md) | Complete modular architecture & roadmap |
 | [PLAN_PPE_FR_OD_IMPROVEMENTS.md](PLAN_PPE_FR_OD_IMPROVEMENTS.md) | Multi-person tracking, FR clarity, & selective PPE plan |
 | [PLAN_FIRE_WEAPON.md](PLAN_FIRE_WEAPON.md) | Fire, Smoke & Multi-Type Weapon Detection plan |

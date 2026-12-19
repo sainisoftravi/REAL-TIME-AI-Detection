@@ -24,3 +24,17 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+  frontend-next:
+    build:
+      context: ./frontend-next
+      dockerfile: Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://127.0.0.1:8090
+    container_name: realtime-ai-pro-ui
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - BACKEND_INTERNAL_URL=http://127.0.0.1:8090
+    depends_on:
+      - realtime-ai
