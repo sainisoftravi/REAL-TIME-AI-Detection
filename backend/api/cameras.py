@@ -71,9 +71,11 @@ def create_cameras_router(manager):
             if cam["id"] == cam_id:
                 cam.setdefault("rois", [])
                 zone_idx = len(cam["rois"]) + 1
+                role = payload.role.lower() if payload.role.lower() in ("normal", "in", "out") else "normal"
                 new_roi = {
                     "id": f"roi-{uuid.uuid4().hex[:5]}",
                     "name": payload.name.strip() or f"Zone {zone_idx}",
+                    "role": role,
                     "points": cleaned,
                 }
                 cam["rois"].append(new_roi)
@@ -131,6 +133,15 @@ def create_cameras_router(manager):
         else:
             raise HTTPException(status_code=400, detail="Invalid playback action")
         return {"status": "ok", "playback": worker.reader.get_playback_state()}
+
+    @r.post("/{cam_id}/reset_in_out")
+    def reset_in_out_counts(cam_id: str):
+        if manager.registry.is_loaded("in_out"):
+            manager.registry.get("in_out").reset_counts(cam_id)
+        worker = manager.workers.get(cam_id)
+        if worker:
+            worker.in_out_counts = {"in_people": 0, "in_vehicles": 0, "out_people": 0, "out_vehicles": 0, "net_people": 0, "net_vehicles": 0}
+        return {"status": "ok"}
 
     @r.post("/upload_video")
     async def upload_video_source(

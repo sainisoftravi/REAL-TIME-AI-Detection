@@ -62,6 +62,7 @@
           <label><input type="checkbox" name="aiMod" value="traffic" onchange="toggleTrafficOptionsVisibility()" /> Traffic (Wrong-Way / Overtake)</label>
           <label><input type="checkbox" name="aiMod" value="parking" onchange="toggleParkingOptionsVisibility()" /> Parking (No-Parking / Wrong-Slot)</label>
           <label><input type="checkbox" name="aiMod" value="intrusion" onchange="toggleIntrusionOptionsVisibility()" /> Laser Fence / Intrusion (Multi-ROI)</label>
+          <label><input type="checkbox" name="aiMod" value="in_out" onchange="toggleInOutOptionsVisibility()" /> 2-Lane IN / OUT Count</label>
         </div>
         <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
           <strong style="color:#ff7b72;">PPE Compliance Rules (With / Without):</strong>
@@ -161,6 +162,16 @@
           <label><input type="checkbox" name="intrusionTarget" value="vehicle" /> Vehicle (Car/Bike/Bus/Truck)</label>
           <label><input type="checkbox" name="intrusionTarget" value="animal" /> Animal</label>
         </div>
+        <div id="inOutOptionsRow" class="ai-selector" style="display:none; border-color:#00e59966;">
+          <strong style="color:#00e599;">2-Lane IN / OUT Targets (Draw IN &amp; OUT Polygon ROIs on video, or use center line):</strong>
+          <label><input type="checkbox" name="inOutClass" value="person" checked /> Person</label>
+          <label><input type="checkbox" name="inOutClass" value="car" checked /> Car</label>
+          <label><input type="checkbox" name="inOutClass" value="motorcycle" checked /> Bike / Motorcycle</label>
+          <label><input type="checkbox" name="inOutClass" value="bus" checked /> Bus</label>
+          <label><input type="checkbox" name="inOutClass" value="truck" checked /> Truck</label>
+          <label><input type="checkbox" name="inOutClass" value="bicycle" checked /> Bicycle</label>
+          <label style="margin-left:auto; color:#ffd700;"><input type="checkbox" id="inOutRecord" checked /> Save Crossing Pic &amp; Clip</label>
+        </div>
         <div id="cameraList"></div>
       </div>
 
@@ -194,6 +205,7 @@
         <button class="sec" data-filter="traffic" onclick="setFeedFilter('traffic')">Traffic</button>
         <button class="sec" data-filter="parking" onclick="setFeedFilter('parking')">Parking</button>
         <button class="sec" data-filter="intrusion" onclick="setFeedFilter('intrusion')">Intrusion</button>
+        <button class="sec" data-filter="in_out" onclick="setFeedFilter('in_out')">IN/OUT</button>
       </div>
       <div class="feed-list" id="plateFeed"></div>
     </div>

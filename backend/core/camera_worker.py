@@ -28,6 +28,7 @@ class CameraWorker:
         self.reader = LatestFrameReader(self.rtsp_url)
         self.clip_buffer = ClipBuffer(buffer_seconds=6.5, maxlen=220)
         self.live_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}
+        self.in_out_counts = {"in_people": 0, "in_vehicles": 0, "out_people": 0, "out_vehicles": 0, "net_people": 0, "net_vehicles": 0}
         self._recent_draw_boxes = []
         self._recent_draw_ts = 0.0
         self._last_recorded_counts = None
@@ -51,16 +52,24 @@ class CameraWorker:
         _, buf = cv2.imencode(".jpg", blank)
         return buf.tobytes()
 
-    def _run_engines(self, crop, offset, is_roi: bool, conf_thresh: float, world_conf: float, polygons=None):
+    def _run_engines(self, crop, offset, is_roi: bool, conf_thresh: float, world_conf: float, polygons=None, skip_types=None):
         results = []
         opts = dict(self.ai_options or {})
         opts["world_confidence"] = world_conf
+        opts["_cam_id"] = self.cam_id
         if polygons is not None:
             opts["_polygons"] = [(z, pts) for z, pts, _ in polygons]
+            roi_roles = []
+            for idx, (z, pts, _) in enumerate(polygons):
+                role = (self.rois[idx].get("role", "normal") if idx < len(self.rois) else "normal")
+                roi_roles.append((z, role, pts))
+            opts["_roi_roles"] = roi_roles
         active_mods = list(self.ai_modules or [])
         norm_crop = normalize_lighting(crop) if any(m != "fire" for m in active_mods) else crop
 
         for ai_type in active_mods:
+            if skip_types and ai_type in skip_types:
+                continue
             if not self.manager.registry.is_loaded(ai_type):
                 continue
             try:
@@ -104,15 +113,18 @@ class CameraWorker:
                     rx2, ry2 = min(w, rx + rw + pad), min(h, ry + rh + pad)
                     roi_crop = masked[ry1:ry2, rx1:rx2]
 
-                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf, polygons):
+                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf, polygons, skip_types={"in_out"}):
                         all_detections.append((engine, item, zone_name, poly_pts))
 
                     cv2.fillPoly(overlay, [poly_pts], color)
                     cv2.polylines(frame, [poly_pts], isClosed=True, color=color, thickness=2)
                     top_pt = poly_pts[np.argmin(poly_pts[:, 1])]
+                    idx_r = polygons.index((zone_name, poly_pts, color))
+                    r_role = (self.rois[idx_r].get("role", "normal") if idx_r < len(self.rois) else "normal").upper()
+                    disp_z = f"[{r_role}] {zone_name}" if r_role in ("IN", "OUT") else zone_name
                     cv2.putText(
                         frame,
-                        zone_name,
+                        disp_z,
                         (max(10, int(top_pt[0])), max(24, int(top_pt[1]) - 8)),
                         cv2.FONT_HERSHEY_SIMPLEX,
                         0.65,
@@ -120,6 +132,17 @@ class CameraWorker:
                         2,
                     )
                 cv2.addWeighted(overlay, 0.14, frame, 0.86, 0, frame)
+
+                if "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
+                    io_eng = self.manager.registry.get("in_out")
+                    io_opts = dict(self.ai_options or {})
+                    io_opts["_cam_id"] = self.cam_id
+                    io_opts["_roi_roles"] = [
+                        (z, self.rois[i].get("role", "normal") if i < len(self.rois) else "normal", pts)
+                        for i, (z, pts, _) in enumerate(polygons)
+                    ]
+                    for item in io_eng.infer_full(normalize_lighting(clean_frame), conf_thresh, io_opts):
+                        all_detections.append((io_eng, item, "IN/OUT", None))
             else:
                 for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf, polygons):
                     all_detections.append((engine, item, "Full Frame", None))
@@ -207,6 +230,23 @@ class CameraWorker:
                         font_thick,
                         cv2.LINE_AA,
                     )
+
+            if "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
+                io_eng = self.manager.registry.get("in_out")
+                ioc = io_eng.get_counts(self.cam_id)
+                self.in_out_counts = ioc
+                has_io_rois = any((r.get("role") in ("in", "out")) for r in (self.rois or []))
+                if not has_io_rois:
+                    cv2.line(frame, (0, h // 2), (w, h // 2), (0, 215, 255), 2)
+                    cv2.putText(frame, "DOWN = IN  |  UP = OUT", (14, max(20, (h // 2) - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 215, 255), 2)
+                io_hud = (
+                    f"IN: P:{ioc['in_people']} V:{ioc['in_vehicles']}  |  "
+                    f"OUT: P:{ioc['out_people']} V:{ioc['out_vehicles']}  |  "
+                    f"NET: P:{ioc['net_people']} V:{ioc['net_vehicles']}"
+                )
+                y_hud = 88 if "count" in (self.ai_modules or []) else 48
+                cv2.rectangle(frame, (14, y_hud), (min(w - 14, 24 + len(io_hud) * 12), y_hud + 32), (16, 20, 28), -1)
+                cv2.putText(frame, io_hud, (22, y_hud + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (0, 230, 120), 2)
 
             if "count" in (self.ai_modules or []):
                 c = self.live_counts

@@ -16,7 +16,7 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 for d in (DATA_DIR, SAVE_DIR, FACE_DIR, MODELS_DIR, VIDEOS_DIR):
     os.makedirs(d, exist_ok=True)
 
-AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire", "weapon", "emotion", "behavior", "traffic", "parking", "intrusion"]
+AVAILABLE_AI_MODULES = ["anpr", "ppe", "object", "fr", "count", "fire", "weapon", "emotion", "behavior", "traffic", "parking", "intrusion", "in_out"]
 
 DEFAULT_PPE_CLASSES = ["helmet", "jacket", "gloves", "shoes"]
 
@@ -43,6 +43,8 @@ DEFAULT_AI_OPTIONS = {
     "parking_dwell_sec": 10,
     "parking_anpr": True,
     "intrusion_targets": ["person"],
+    "in_out_classes": ["person", "car", "motorcycle", "bus", "truck", "bicycle"],
+    "in_out_record": True,
     "fr_threshold": 0.45,
 }
 
@@ -106,6 +108,7 @@ class CameraPayload(BaseModel):
 
 class ROIZonePayload(BaseModel):
     name: str = "Zone"
+    role: str = "normal"  # "normal" | "in" | "out"
     points: list[list[float]]
 
 

@@ -62,6 +62,9 @@ button.tab-active { background: #1f6feb; }
 .ai-pill.traffic { background: #ff6b0033; color: #ffa657; border: 1px solid #ff6b0088; }
 .ai-pill.parking { background: #e3b34133; color: #ffd700; border: 1px solid #e3b34188; }
 .ai-pill.intrusion { background: #ff004433; color: #ff6b8b; border: 1px solid #ff004488; }
+.ai-pill.in_out { background: #00e59933; color: #00e599; border: 1px solid #00e59988; }
+.roi-chip.in-role { border-color: #00e599; color: #00e599; }
+.roi-chip.out-role { border-color: #ff8c00; color: #ffa657; }
 .live-count-bar { background: #0d1117; padding: 6px 12px; border-top: 1px solid #252b34; font-size: 12px; color: #56d364; font-weight: 600; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .playback-bar { background: #161b22; padding: 6px 12px; border-top: 1px solid #252b34; display: none; gap: 8px; align-items: center; flex-wrap: wrap; }
 .playback-bar.visible { display: flex; }

@@ -26,11 +26,13 @@ async function saveNewRoi(camId) {
   }
   const nameInput = document.getElementById(`roiName-${camId}`);
   const zoneName = nameInput ? nameInput.value.trim() : "";
+  const roleSelect = document.getElementById(`roiRole-${camId}`);
+  const role = roleSelect ? roleSelect.value : "normal";
 
   await fetch(`/api/cameras/${camId}/rois`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: zoneName, points: draftRoiPoints })
+    body: JSON.stringify({ name: zoneName, role, points: draftRoiPoints })
   });
   editingRoiCamId = null;
   draftRoiPoints = [];

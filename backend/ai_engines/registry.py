@@ -56,6 +56,9 @@ class AIRegistry:
                     elif ai_type == "intrusion":
                         from backend.ai_engines.intrusion_engine import IntrusionEngine
                         self._engines[ai_type] = IntrusionEngine()
+                    elif ai_type == "in_out":
+                        from backend.ai_engines.in_out_engine import InOutCountingEngine
+                        self._engines[ai_type] = InOutCountingEngine()
                     else:
                         raise ValueError(f"Unknown AI module: {ai_type}")
                     self._errors.pop(ai_type, None)

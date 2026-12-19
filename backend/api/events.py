@@ -12,6 +12,10 @@ def create_events_router(manager):
                 cam_id: getattr(w, "live_counts", {})
                 for cam_id, w in manager.workers.items()
             }
+            in_out_counts = {
+                cam_id: getattr(w, "in_out_counts", {})
+                for cam_id, w in manager.workers.items()
+            }
             playback = {
                 cam_id: w.reader.get_playback_state()
                 for cam_id, w in manager.workers.items()
@@ -21,6 +25,7 @@ def create_events_router(manager):
                 "detections": list(manager.recent_events),
                 "active_workers": list(manager.workers.keys()),
                 "live_counts": live_counts,
+                "in_out_counts": in_out_counts,
                 "playback": playback,
             }
 

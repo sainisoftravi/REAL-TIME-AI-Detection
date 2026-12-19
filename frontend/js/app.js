@@ -46,6 +46,32 @@ function setSelectedAiModules(modules) {
   toggleTrafficOptionsVisibility();
   toggleParkingOptionsVisibility();
   toggleIntrusionOptionsVisibility();
+  toggleInOutOptionsVisibility();
+}
+
+function toggleInOutOptionsVisibility() {
+  const checked = document.querySelector('input[name="aiMod"][value="in_out"]')?.checked;
+  const row = document.getElementById('inOutOptionsRow');
+  if (row) row.style.display = checked ? 'flex' : 'none';
+}
+
+function getSelectedInOutOptions() {
+  const in_out_classes = [];
+  document.querySelectorAll('input[name="inOutClass"]:checked').forEach(el => in_out_classes.push(el.value));
+  const in_out_record = Boolean(document.getElementById('inOutRecord')?.checked);
+  return {
+    in_out_classes: in_out_classes.length ? in_out_classes : ['person', 'car', 'motorcycle', 'bus', 'truck', 'bicycle'],
+    in_out_record
+  };
+}
+
+function setSelectedInOutOptions(aiOptions) {
+  const opts = aiOptions || {};
+  const defaults = ['person', 'car', 'motorcycle', 'bus', 'truck', 'bicycle'];
+  const set = new Set(opts.in_out_classes && opts.in_out_classes.length ? opts.in_out_classes : defaults);
+  document.querySelectorAll('input[name="inOutClass"]').forEach(el => { el.checked = set.has(el.value); });
+  const recEl = document.getElementById('inOutRecord');
+  if (recEl) recEl.checked = opts.in_out_record !== false;
 }
 
 function toggleIntrusionOptionsVisibility() {
@@ -302,7 +328,8 @@ async function saveCamera() {
   const trfOpts = getSelectedTrafficOptions();
   const prkOpts = getSelectedParkingOptions();
   const intOpts = getSelectedIntrusionOptions();
-  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts, trfOpts, prkOpts, intOpts);
+  const ioOpts = getSelectedInOutOptions();
+  const combinedOpts = Object.assign({}, ppeOpts, objOpts, cntOpts, trfOpts, prkOpts, intOpts, ioOpts);
   if (!rtsp_url.trim()) return alert("Please enter an RTSP URL");
 
   if (id) {
@@ -343,6 +370,7 @@ function startEditCamera(id) {
   setSelectedTrafficOptions(cam.ai_options || {});
   setSelectedParkingOptions(cam.ai_options || {});
   setSelectedIntrusionOptions(cam.ai_options || {});
+  setSelectedInOutOptions(cam.ai_options || {});
   document.getElementById('saveCamBtn').innerText = "Update Camera";
   document.getElementById('cancelEditBtn').style.display = "inline-block";
 }
@@ -358,6 +386,7 @@ function resetCamForm() {
   setSelectedTrafficOptions({});
   setSelectedParkingOptions({});
   setSelectedIntrusionOptions({});
+  setSelectedInOutOptions({});
   document.getElementById('saveCamBtn').innerText = "+ Add URL Source";
   document.getElementById('cancelEditBtn').style.display = "none";
 }
@@ -375,7 +404,7 @@ async function uploadVideoSource() {
   try {
     const name = document.getElementById('camName').value.trim();
     const ai_modules = getSelectedAiModules();
-    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions(), getSelectedTrafficOptions(), getSelectedParkingOptions(), getSelectedIntrusionOptions());
+    const combinedOpts = Object.assign({}, getSelectedPpeOptions(), getSelectedObjectOptions(), getSelectedCountOptions(), getSelectedTrafficOptions(), getSelectedParkingOptions(), getSelectedIntrusionOptions(), getSelectedInOutOptions());
 
     const fd = new FormData();
     fd.append('name', name);
@@ -444,7 +473,12 @@ function renderVideoGrid(cameras) {
           <span class="cam-tile-title">${c.name} ${aiPills}</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             ${isDrawing ? `
-              <input type="text" id="roiName-${c.id}" placeholder="Zone Name (e.g. Lane ${rois.length + 1})" style="width:145px; padding:3px 7px;" />
+              <input type="text" id="roiName-${c.id}" placeholder="Zone Name (e.g. Lane ${rois.length + 1})" style="width:135px; padding:3px 7px;" />
+              <select id="roiRole-${c.id}" style="background:#0d1117; color:#e5e7eb; border:1px solid #30363d; border-radius:5px; padding:3px 6px; font-size:11px;">
+                <option value="normal">Standard ROI</option>
+                <option value="in">IN Lane</option>
+                <option value="out">OUT Lane</option>
+              </select>
               <button onclick="saveNewRoi('${c.id}')" style="padding:4px 8px;">Save Polygon</button>
               <button class="sec" onclick="undoRoiPoint()" style="padding:4px 8px;">Undo</button>
               <button class="sec" onclick="cancelRoiEdit()" style="padding:4px 8px;">Cancel</button>
@@ -464,9 +498,15 @@ function renderVideoGrid(cameras) {
         </div>
         <div class="roi-chips">
           ${rois.length
-            ? rois.map(r => `<span class="roi-chip">${r.name} <span class="x" title="Delete Zone" onclick="deleteSingleRoi('${c.id}', '${r.id}')">×</span></span>`).join('')
+            ? rois.map(r => {
+                const role = (r.role || 'normal').toLowerCase();
+                const roleCls = role === 'in' ? 'in-role' : (role === 'out' ? 'out-role' : '');
+                const roleTag = (role === 'in' || role === 'out') ? `[${role.toUpperCase()}] ` : '';
+                return `<span class="roi-chip ${roleCls}">${roleTag}${r.name} <span class="x" title="Delete Zone" onclick="deleteSingleRoi('${c.id}', '${r.id}')">×</span></span>`;
+              }).join('')
             : `<span style="font-size:11px; color:#6e7681;">Mode: Full Frame Detection (click "+ Add Polygon ROI" to restrict detection zone)</span>`}
         </div>
+        ${(c.ai_modules || []).includes("in_out") ? `<div class="live-count-bar" id="inOutBar-${c.id}" style="color:#00e599;">IN: P:0 V:0 • OUT: P:0 V:0</div>` : ''}
         <div class="playback-bar" id="playbackBar-${c.id}">
           <button class="sec" onclick="playbackCmd('${c.id}', 'step', -10)">⏮ -10s</button>
           <button class="roi" id="pbToggle-${c.id}" onclick="playbackCmd('${c.id}', 'toggle', 0)">⏸ Pause</button>
@@ -548,8 +588,19 @@ async function refreshState() {
     renderVideoGrid(currentCameras);
 
     const liveCounts = data.live_counts || {};
+    const inOutCounts = data.in_out_counts || {};
     const playbackMap = data.playback || {};
     currentCameras.forEach(c => {
+      const ioBar = document.getElementById(`inOutBar-${c.id}`);
+      if (ioBar) {
+        const ioc = inOutCounts[c.id] || {};
+        ioBar.innerHTML = `
+          <span style="color:#00e599;">IN: <strong>P:${ioc.in_people || 0}</strong> | <strong>V:${ioc.in_vehicles || 0}</strong></span>
+          <span style="color:#ffa657;">OUT: <strong>P:${ioc.out_people || 0}</strong> | <strong>V:${ioc.out_vehicles || 0}</strong></span>
+          <span style="color:#58a6ff;">NET: P:${ioc.net_people || 0} | V:${ioc.net_vehicles || 0}</span>
+          <button class="sec" style="padding:2px 8px; font-size:10px; margin-left:auto;" onclick="resetInOut('${c.id}')">Reset IN/OUT</button>
+        `;
+      }
       const bar = document.getElementById(`countBar-${c.id}`);
       if (bar) {
         const lc = liveCounts[c.id] || {};
@@ -653,6 +704,11 @@ async function playbackCmd(camId, action, value) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, value })
   });
+  refreshState();
+}
+
+async function resetInOut(camId) {
+  await fetch(`/api/cameras/${camId}/reset_in_out`, { method: 'POST' });
   refreshState();
 }
 

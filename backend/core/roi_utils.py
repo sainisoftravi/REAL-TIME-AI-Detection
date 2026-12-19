@@ -16,7 +16,13 @@ def compile_polygons(rois: list, w: int, h: int):
         pts = roi.get("points", [])
         if len(pts) >= 3:
             arr = np.array([[int(p[0] * w), int(p[1] * h)] for p in pts], dtype=np.int32)
-            color = ROI_PALETTE[idx % len(ROI_PALETTE)]
+            role = str(roi.get("role", "normal")).lower()
+            if role == "in":
+                color = (0, 230, 120)
+            elif role == "out":
+                color = (0, 140, 255)
+            else:
+                color = ROI_PALETTE[idx % len(ROI_PALETTE)]
             compiled.append((roi.get("name", f"Zone {idx + 1}"), arr, color))
     return compiled
 
