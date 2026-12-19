@@ -9,8 +9,8 @@ from backend.core.roi_utils import extract_subject_and_context
 COCO_COUNT_CLASSES = {"person", "car", "motorcycle", "bus", "truck", "bicycle"}
 
 INDIAN_VEHICLE_PROMPTS = {
-    "auto_rickshaw": (["auto rickshaw", "tuk tuk"], "AUTO"),
-    "e_rickshaw": (["electric rickshaw", "battery rickshaw"], "E-RICKSHAW"),
+    "auto_rickshaw": (["auto rickshaw", "tuk tuk", "three wheeler"], "AUTO"),
+    "e_rickshaw": (["electric rickshaw", "battery rickshaw", "electric auto rickshaw"], "E-RICKSHAW"),
     "scooty": (["motor scooter", "moped"], "SCOOTY"),
 }
 
@@ -26,6 +26,17 @@ def _iou(a: tuple, b: tuple) -> float:
     area_a = max(1, (ax2 - ax1) * (ay2 - ay1))
     area_b = max(1, (bx2 - bx1) * (by2 - by1))
     return inter / float(area_a + area_b - inter)
+
+
+def _containment(inner: tuple, outer: tuple) -> float:
+    """Fraction of `inner` box area that lies inside `outer` box."""
+    ix1 = max(inner[0], outer[0])
+    iy1 = max(inner[1], outer[1])
+    ix2 = min(inner[2], outer[2])
+    iy2 = min(inner[3], outer[3])
+    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+    inner_area = max(1, (inner[2] - inner[0]) * (inner[3] - inner[1]))
+    return inter / float(inner_area)
 
 
 class CountingEngine(BaseAIEngine):
@@ -64,19 +75,15 @@ class CountingEngine(BaseAIEngine):
 
         allowed = {c.strip().lower() for c in (options.get("count_classes") or DEFAULT_COUNT_CLASSES) if c.strip()}
         eff_thresh = min(conf_thresh, 0.40)
-        world_thresh = float(options.get("world_confidence", 0.25))
+        world_thresh = min(float(options.get("world_confidence", 0.25)), 0.28)
 
         coco_allowed = allowed & COCO_COUNT_CLASSES
         extra_allowed = [k for k in INDIAN_VEHICLE_PROMPTS if k in allowed]
 
-        items = []
-        counters: dict[str, int] = {}
-        coco_vehicle_boxes: list[tuple[int, int, int, int]] = []
-
+        coco_raw: list[tuple[str, float, tuple[int, int, int, int]]] = []
         if coco_allowed:
             with self.lock:
                 results = self.model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
-
             for r in results:
                 names = r.names
                 for box in r.boxes:
@@ -86,30 +93,10 @@ class CountingEngine(BaseAIEngine):
                     cls_name = str(names.get(int(box.cls[0]), "")).lower()
                     if cls_name not in coco_allowed:
                         continue
-
-                    counters[cls_name] = counters.get(cls_name, 0) + 1
-                    idx_num = counters[cls_name]
                     x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
-                    full_box = (x1 + ox, y1 + oy, x2 + ox, y2 + oy)
-                    if cls_name != "person":
-                        coco_vehicle_boxes.append(full_box)
+                    coco_raw.append((cls_name, conf, (x1 + ox, y1 + oy, x2 + ox, y2 + oy)))
 
-                    is_person = cls_name == "person"
-                    color = (80, 220, 255) if is_person else (0, 230, 140)
-                    display_cls = "BIKE" if cls_name == "motorcycle" else cls_name.upper()
-
-                    items.append(
-                        DetectionItem(
-                            ai_type="count",
-                            bbox=full_box,
-                            label=f"{display_cls} #{idx_num}",
-                            confidence=conf,
-                            alert_level="info",
-                            color=color,
-                            should_record=False,
-                        )
-                    )
-
+        world_raw: list[tuple[str, float, tuple[int, int, int, int]]] = []
         if extra_allowed:
             prompts = []
             prompt_to_tag = {}
@@ -140,24 +127,73 @@ class CountingEngine(BaseAIEngine):
                         raw_p = str(names.get(int(box.cls[0]), "")).lower()
                         tag = prompt_to_tag.get(raw_p, raw_p.upper())
                         x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
-                        full_box = (x1 + ox, y1 + oy, x2 + ox, y2 + oy)
-                        # Avoid double-counting if COCO already boxed the exact same vehicle
-                        if any(_iou(full_box, cb) >= 0.50 for cb in coco_vehicle_boxes):
-                            continue
-                        counters[tag] = counters.get(tag, 0) + 1
-                        items.append(
-                            DetectionItem(
-                                ai_type="count",
-                                bbox=full_box,
-                                label=f"{tag} #{counters[tag]}",
-                                confidence=conf,
-                                alert_level="info",
-                                color=(0, 215, 255),
-                                should_record=False,
-                            )
-                        )
+                        world_raw.append((tag, conf, (x1 + ox, y1 + oy, x2 + ox, y2 + oy)))
             except Exception as exc:
                 print(f"[COUNT] YOLO-World extra vehicle pass skipped: {exc}")
+
+        # Deduplicate overlapping YOLO-World hits (e.g. auto_rickshaw vs e_rickshaw on same vehicle)
+        world_raw.sort(key=lambda x: x[1], reverse=True)
+        world_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
+        for tag, wconf, wbox in world_raw:
+            if any(_iou(wbox, kbox) >= 0.45 for _, _, kbox in world_kept):
+                continue
+            world_kept.append((tag, wconf, wbox))
+
+        # Suppress COCO misclassifications (e.g. Auto-Rickshaw detected as truck/bus/car, or Scooty as motorcycle)
+        coco_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
+        for ccls, cconf, cbox in coco_raw:
+            replaced = False
+            for tag, wconf, wbox in world_kept:
+                iou_val = _iou(wbox, cbox)
+                inside = _containment(cbox, wbox)
+                if tag in ("AUTO", "E-RICKSHAW"):
+                    if ccls in ("truck", "bus", "motorcycle", "bicycle") and (iou_val >= 0.35 or inside >= 0.65):
+                        replaced = True
+                        break
+                    if ccls == "car" and (iou_val >= 0.45 or inside >= 0.70) and cconf < 0.80:
+                        replaced = True
+                        break
+                elif tag == "SCOOTY":
+                    if ccls in ("motorcycle", "bicycle") and (iou_val >= 0.40 or inside >= 0.70):
+                        replaced = True
+                        break
+            if not replaced:
+                coco_kept.append((ccls, cconf, cbox))
+
+        items = []
+        counters: dict[str, int] = {}
+
+        for cls_name, conf, full_box in coco_kept:
+            counters[cls_name] = counters.get(cls_name, 0) + 1
+            idx_num = counters[cls_name]
+            is_person = cls_name == "person"
+            color = (80, 220, 255) if is_person else (0, 230, 140)
+            display_cls = "BIKE" if cls_name == "motorcycle" else cls_name.upper()
+            items.append(
+                DetectionItem(
+                    ai_type="count",
+                    bbox=full_box,
+                    label=f"{display_cls} #{idx_num}",
+                    confidence=conf,
+                    alert_level="info",
+                    color=color,
+                    should_record=False,
+                )
+            )
+
+        for tag, conf, full_box in world_kept:
+            counters[tag] = counters.get(tag, 0) + 1
+            items.append(
+                DetectionItem(
+                    ai_type="count",
+                    bbox=full_box,
+                    label=f"{tag} #{counters[tag]}",
+                    confidence=conf,
+                    alert_level="info",
+                    color=(0, 215, 255),
+                    should_record=False,
+                )
+            )
 
         return items
 
