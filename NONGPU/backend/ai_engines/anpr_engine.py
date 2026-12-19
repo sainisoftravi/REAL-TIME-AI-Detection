@@ -73,11 +73,11 @@ class ANPREngine(BaseAIEngine):
         with self.lock:
             items = self._parse(self.alpr.predict(frame), 0, 0, 1.0, conf_thresh)
             if not items and w > 160 and h > 160:
-                x_off, y_off = w // 5, h // 4
-                zoom_crop = frame[y_off : h - (h // 12), x_off : w - x_off]
+                y_off = h // 4
+                zoom_crop = frame[y_off:h, 0:w]
                 zh, zw = zoom_crop.shape[:2]
                 up_crop = cv2.resize(zoom_crop, (int(zw * 1.5), int(zh * 1.5)), interpolation=cv2.INTER_CUBIC)
-                items = self._parse(self.alpr.predict(up_crop), x_off, y_off, 1.5, conf_thresh)
+                items = self._parse(self.alpr.predict(up_crop), 0, y_off, 1.5, conf_thresh)
         return items
 
     def extract_captures(self, clean_frame, item: DetectionItem):

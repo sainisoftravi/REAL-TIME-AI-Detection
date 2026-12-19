@@ -28,7 +28,7 @@ DEFAULT_PPE_RULES = {
     "mask": "off",
 }
 
-DEFAULT_COUNT_CLASSES = ["person", "car", "motorcycle", "bus", "truck", "bicycle"]
+DEFAULT_COUNT_CLASSES = ["person", "car", "motorcycle", "bus", "truck", "bicycle", "auto_rickshaw", "e_rickshaw", "scooty"]
 
 DEFAULT_AI_OPTIONS = {
     "ppe_classes": list(DEFAULT_PPE_CLASSES),

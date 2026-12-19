@@ -28,7 +28,7 @@ DEFAULT_PPE_RULES = {
     "mask": "off",
 }
 
-DEFAULT_COUNT_CLASSES = ["person", "car", "motorcycle", "bus", "truck", "bicycle"]
+DEFAULT_COUNT_CLASSES = ["person", "car", "motorcycle", "bus", "truck", "bicycle", "auto_rickshaw", "e_rickshaw", "scooty"]
 
 DEFAULT_AI_OPTIONS = {
     "ppe_classes": list(DEFAULT_PPE_CLASSES),
@@ -43,7 +43,7 @@ DEFAULT_AI_OPTIONS = {
     "parking_dwell_sec": 10,
     "parking_anpr": True,
     "intrusion_targets": ["person"],
-    "in_out_classes": ["person", "car", "motorcycle", "bus", "truck", "bicycle"],
+    "in_out_classes": ["person", "car", "motorcycle", "bus", "truck", "bicycle", "auto_rickshaw", "e_rickshaw", "scooty"],
     "in_out_record": True,
     "fr_threshold": 0.45,
 }

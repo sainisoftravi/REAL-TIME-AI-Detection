@@ -12,6 +12,9 @@ from backend.core.roi_utils import extract_subject_and_context
 WORLD_SYNONYMS = {
     "dustbin": ["trash can", "garbage bin", "plastic waste bin", "dustbin"],
     "scooter": ["motor scooter", "moped", "scooter"],
+    "scooty": ["motor scooter", "moped", "vespa scooter"],
+    "auto rickshaw": ["auto rickshaw", "tuk tuk", "three wheeler"],
+    "e-rickshaw": ["electric rickshaw", "battery rickshaw"],
     "bag": ["backpack", "handbag", "tote bag", "bag"],
     "luggage": ["suitcase", "luggage bag"],
     "fridge": ["refrigerator", "fridge"],

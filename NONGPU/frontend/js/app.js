@@ -60,14 +60,14 @@ function getSelectedInOutOptions() {
   document.querySelectorAll('input[name="inOutClass"]:checked').forEach(el => in_out_classes.push(el.value));
   const in_out_record = Boolean(document.getElementById('inOutRecord')?.checked);
   return {
-    in_out_classes: in_out_classes.length ? in_out_classes : ['person', 'car', 'motorcycle', 'bus', 'truck', 'bicycle'],
+    in_out_classes: in_out_classes.length ? in_out_classes : ['person', 'car', 'motorcycle', 'bus', 'truck', 'bicycle', 'auto_rickshaw', 'e_rickshaw', 'scooty'],
     in_out_record
   };
 }
 
 function setSelectedInOutOptions(aiOptions) {
   const opts = aiOptions || {};
-  const defaults = ['person', 'car', 'motorcycle', 'bus', 'truck', 'bicycle'];
+  const defaults = ['person', 'car', 'motorcycle', 'bus', 'truck', 'bicycle', 'auto_rickshaw', 'e_rickshaw', 'scooty'];
   const set = new Set(opts.in_out_classes && opts.in_out_classes.length ? opts.in_out_classes : defaults);
   document.querySelectorAll('input[name="inOutClass"]').forEach(el => { el.checked = set.has(el.value); });
   const recEl = document.getElementById('inOutRecord');
@@ -160,12 +160,12 @@ function toggleCountOptionsVisibility() {
 function getSelectedCountOptions() {
   const count_classes = [];
   document.querySelectorAll('input[name="countClass"]:checked').forEach(el => count_classes.push(el.value));
-  return { count_classes: count_classes.length ? count_classes : ["person", "car", "motorcycle", "bus", "truck", "bicycle"] };
+  return { count_classes: count_classes.length ? count_classes : ["person", "car", "motorcycle", "bus", "truck", "bicycle", "auto_rickshaw", "e_rickshaw", "scooty"] };
 }
 
 function setSelectedCountOptions(aiOptions) {
   const opts = aiOptions || {};
-  const defaults = ["person", "car", "motorcycle", "bus", "truck", "bicycle"];
+  const defaults = ["person", "car", "motorcycle", "bus", "truck", "bicycle", "auto_rickshaw", "e_rickshaw", "scooty"];
   const set = new Set(opts.count_classes && opts.count_classes.length ? opts.count_classes : defaults);
   document.querySelectorAll('input[name="countClass"]').forEach(el => {
     el.checked = set.has(el.value);
@@ -191,7 +191,7 @@ const COCO_80_CLASSES = [
   "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"
 ];
 
-const CUSTOM_EXTRA_OBJECTS = ["dustbin", "scooter", "bag", "luggage", "camera", "fridge", "crate", "stand"];
+const CUSTOM_EXTRA_OBJECTS = ["dustbin", "scooter", "scooty", "auto rickshaw", "e-rickshaw", "bag", "luggage", "camera", "fridge", "crate", "stand"];
 const ALL_OBJECT_TAGS = [...new Set([...COCO_80_CLASSES, ...CUSTOM_EXTRA_OBJECTS])];
 const COCO_SET = new Set(COCO_80_CLASSES);
 
@@ -607,7 +607,7 @@ async function refreshState() {
         bar.innerHTML = `
           <span>People: <strong style="color:#58a6ff;">${lc.people || 0}</strong></span>
           <span>Vehicles: <strong style="color:#00e599;">${lc.vehicles || 0}</strong></span>
-          <span style="color:#8b949e; font-weight:400;">(Cars: ${lc.cars || 0} • Bikes: ${lc.bikes || 0} • Bus: ${lc.buses || 0} • Truck: ${lc.trucks || 0} • Bicycle: ${lc.bicycles || 0})</span>
+          <span style="color:#8b949e; font-weight:400;">(Cars: ${lc.cars || 0} • Bikes: ${lc.bikes || 0} • Scooty: ${lc.scooties || 0} • Auto: ${lc.autos || 0} • E-Rick: ${lc.e_rickshaws || 0} • Bus: ${lc.buses || 0} • Truck: ${lc.trucks || 0} • Bicycle: ${lc.bicycles || 0})</span>
         `;
       }
       const pbBar = document.getElementById(`playbackBar-${c.id}`);

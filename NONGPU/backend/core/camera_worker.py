@@ -28,7 +28,7 @@ class CameraWorker:
         self.tracker = EventTrackManager(max_dist=180.0, exit_timeout=1.0)
         self.reader = LatestFrameReader(self.rtsp_url)
         self.clip_buffer = ClipBuffer(buffer_seconds=6.5, maxlen=220)
-        self.live_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}
+        self.live_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0, "autos": 0, "e_rickshaws": 0, "scooties": 0}
         self.in_out_counts = {"in_people": 0, "in_vehicles": 0, "out_people": 0, "out_vehicles": 0, "net_people": 0, "net_vehicles": 0}
         self._recent_draw_boxes = []
         self._recent_draw_ts = 0.0
@@ -153,7 +153,7 @@ class CameraWorker:
                 for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf, polygons):
                     all_detections.append((engine, item, "Full Frame", None))
 
-            frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0}
+            frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0, "autos": 0, "e_rickshaws": 0, "scooties": 0}
             drawn_this_frame = []
 
             for engine, item, zone_name, poly_pts in all_detections:
@@ -186,6 +186,15 @@ class CameraWorker:
                         frame_counts["vehicles"] += 1
                     elif lbl_up.startswith("BICYCLE"):
                         frame_counts["bicycles"] += 1
+                        frame_counts["vehicles"] += 1
+                    elif lbl_up.startswith("AUTO"):
+                        frame_counts["autos"] += 1
+                        frame_counts["vehicles"] += 1
+                    elif lbl_up.startswith("E-RICKSHAW"):
+                        frame_counts["e_rickshaws"] += 1
+                        frame_counts["vehicles"] += 1
+                    elif lbl_up.startswith("SCOOTY"):
+                        frame_counts["scooties"] += 1
                         frame_counts["vehicles"] += 1
 
                 if item.label and item.should_record:
@@ -258,7 +267,8 @@ class CameraWorker:
                 c = self.live_counts
                 count_hud = (
                     f"COUNT | People: {c['people']} | Vehicles: {c['vehicles']} "
-                    f"(Cars:{c['cars']} Bikes:{c['bikes']} Bus:{c['buses']} Truck:{c['trucks']})"
+                    f"(Cars:{c['cars']} Bikes:{c['bikes']} Scooty:{c.get('scooties', 0)} "
+                    f"Auto:{c.get('autos', 0)} E-Rick:{c.get('e_rickshaws', 0)} Bus:{c['buses']} Truck:{c['trucks']})"
                 )
                 cv2.rectangle(frame, (14, 48), (min(w - 14, 24 + len(count_hud) * 12), 82), (16, 20, 28), -1)
                 cv2.putText(frame, count_hud, (22, 71), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 230, 160), 2)
@@ -285,6 +295,12 @@ class CameraWorker:
                         summary_parts.append(f"TRUCK={c['trucks']}")
                     if c["bicycles"] > 0:
                         summary_parts.append(f"BICYCLE={c['bicycles']}")
+                    if c.get("scooties", 0) > 0:
+                        summary_parts.append(f"SCOOTY={c['scooties']}")
+                    if c.get("autos", 0) > 0:
+                        summary_parts.append(f"AUTO={c['autos']}")
+                    if c.get("e_rickshaws", 0) > 0:
+                        summary_parts.append(f"E-RICKSHAW={c['e_rickshaws']}")
                     summary_lbl = ", ".join(summary_parts) or "COUNT=0"
                     annotated_snap = cv2.resize(frame, (960, 540))
                     cnt_event = {
