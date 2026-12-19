@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, ZoomIn, ZoomOut, RotateCcw, Download, CheckCircle, AlertTriangle, Trash2 } from "lucide-react";
 import type { DetectionEvent } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -14,6 +14,23 @@ interface Props {
 
 export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Props) {
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, [event]);
+
+  useEffect(() => {
+    if (!event) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [event, onClose]);
 
   if (!event) return null;
 
@@ -23,6 +40,37 @@ export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Pr
       : event.alert_level === "warning"
       ? "bg-amber-50 text-amber-700 border-amber-200"
       : "bg-emerald-50 text-emerald-700 border-emerald-200";
+
+  const changeZoom = (delta: number) => {
+    setZoom((prev) => {
+      const next = Math.max(1, Math.min(6, +(prev + delta).toFixed(2)));
+      if (next === 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const resetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    changeZoom(e.deltaY < 0 ? 0.25 : -0.25);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (zoom <= 1) return;
+    setDragging(true);
+    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!dragging) return;
+    setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+  };
+
+  const stopDrag = () => setDragging(false);
 
   const setStatus = async (status: "verified" | "false_positive") => {
     if (!event.id) return;
@@ -36,6 +84,12 @@ export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Pr
     await api.deleteEvent(event.id);
     onUpdated?.();
     onClose();
+  };
+
+  const imgStyle: React.CSSProperties = {
+    transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+    transformOrigin: "center",
+    transition: dragging ? "none" : "transform 0.08s ease-out",
   };
 
   return (
@@ -59,15 +113,15 @@ export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Pr
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
-              <button onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))} className="p-1.5 text-slate-600 hover:text-slate-900">
+            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1" title="Scroll wheel or click +/- to zoom, drag image to pan">
+              <button type="button" onClick={() => changeZoom(-0.5)} className="p-1.5 text-slate-600 hover:text-slate-900" title="Zoom Out">
                 <ZoomOut className="w-4 h-4" />
               </button>
               <span className="text-xs font-mono px-2 text-emerald-700 font-semibold">{Math.round(zoom * 100)}%</span>
-              <button onClick={() => setZoom((z) => Math.min(5, +(z + 0.5).toFixed(1)))} className="p-1.5 text-slate-600 hover:text-slate-900">
+              <button type="button" onClick={() => changeZoom(0.5)} className="p-1.5 text-slate-600 hover:text-slate-900" title="Zoom In">
                 <ZoomIn className="w-4 h-4" />
               </button>
-              <button onClick={() => setZoom(1)} className="p-1.5 text-slate-500 hover:text-slate-900">
+              <button type="button" onClick={resetView} className="p-1.5 text-slate-500 hover:text-slate-900" title="Reset Zoom">
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -75,18 +129,21 @@ export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Pr
             {canEdit && event.id && (
               <>
                 <button
+                  type="button"
                   onClick={() => setStatus("verified")}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100"
                 >
                   <CheckCircle className="w-3.5 h-3.5" /> Verify
                 </button>
                 <button
+                  type="button"
                   onClick={() => setStatus("false_positive")}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" /> False Positive
                 </button>
                 <button
+                  type="button"
                   onClick={handleDelete}
                   className="p-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100"
                   title="Delete Event"
@@ -96,7 +153,7 @@ export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Pr
               </>
             )}
 
-            <button onClick={onClose} className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900">
+            <button type="button" onClick={onClose} className="p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -105,16 +162,27 @@ export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Pr
         {/* 3-Pane Evidence Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-between">
-            <div className="overflow-auto h-72 flex items-center justify-center rounded-lg bg-slate-900">
+            <div
+              onWheel={handleWheel}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={stopDrag}
+              onMouseLeave={stopDrag}
+              onDoubleClick={() => (zoom > 1 ? resetView() : changeZoom(1.5))}
+              className={`overflow-hidden h-72 flex items-center justify-center rounded-lg bg-slate-900 select-none ${
+                zoom > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"
+              }`}
+            >
               <img
                 src={event.vehicle_url}
                 alt="Context Capture"
-                style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}
-                className="max-w-full max-h-full object-contain transition-transform"
+                draggable={false}
+                style={imgStyle}
+                className="max-w-full max-h-full object-contain"
               />
             </div>
             <div className="flex items-center justify-between mt-2.5 text-xs">
-              <span className="text-slate-600 font-medium">1. Context Capture</span>
+              <span className="text-slate-600 font-medium">1. Context Capture (Scroll / Drag)</span>
               <a href={event.vehicle_url} download className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline">
                 <Download className="w-3.5 h-3.5" /> Download
               </a>
@@ -122,12 +190,23 @@ export function InspectorModal({ event, onClose, onUpdated, canEdit = true }: Pr
           </div>
 
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-between">
-            <div className="overflow-auto h-72 flex items-center justify-center rounded-lg bg-slate-900">
+            <div
+              onWheel={handleWheel}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={stopDrag}
+              onMouseLeave={stopDrag}
+              onDoubleClick={() => (zoom > 1 ? resetView() : changeZoom(1.5))}
+              className={`overflow-hidden h-72 flex items-center justify-center rounded-lg bg-slate-900 select-none ${
+                zoom > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"
+              }`}
+            >
               <img
                 src={event.plate_url}
                 alt="Subject Close-Up"
-                style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}
-                className="max-w-full max-h-full object-contain transition-transform"
+                draggable={false}
+                style={imgStyle}
+                className="max-w-full max-h-full object-contain"
               />
             </div>
             <div className="flex items-center justify-between mt-2.5 text-xs">
