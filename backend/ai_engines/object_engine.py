@@ -13,7 +13,10 @@ WORLD_SYNONYMS = {
     "dustbin": ["trash can", "garbage bin", "plastic waste bin", "dustbin"],
     "scooter": ["motor scooter", "moped", "scooter"],
     "scooty": ["scooty", "honda activa scooter", "vespa scooter", "motor scooter", "moped"],
-    "auto rickshaw": ["auto rickshaw", "bajaj auto rickshaw", "tuk tuk", "three wheeler rickshaw", "piaggio ape auto"],
+    "auto rickshaw": [
+        "auto rickshaw", "bajaj re auto rickshaw", "piaggio ape auto rickshaw",
+        "yellow black tuk tuk", "green yellow auto rickshaw", "cng auto rickshaw", "three wheeler rickshaw"
+    ],
     "e-rickshaw": ["electric rickshaw", "e-rickshaw", "battery rickshaw", "toto rickshaw", "open three wheeler rickshaw", "mahindra treo auto"],
     "car": [
         "car", "suv", "mahindra scorpio suv", "sedan car", "hatchback car",

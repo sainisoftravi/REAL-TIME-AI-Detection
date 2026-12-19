@@ -15,7 +15,15 @@ COCO_COUNT_CLASSES = {"person", "car", "motorcycle", "bus", "truck", "bicycle"}
 # - Scooties (Honda Activa, Vespa, etc.) & Bikes (Kawasaki Ninja, Bajaj Pulsar, Honda, etc.)
 WORLD_VEHICLE_PROMPTS = {
     "auto_rickshaw": (
-        ["auto rickshaw", "bajaj auto rickshaw", "tuk tuk", "three wheeler rickshaw", "piaggio ape auto"],
+        [
+            "auto rickshaw",
+            "bajaj re auto rickshaw",
+            "piaggio ape auto rickshaw",
+            "yellow black tuk tuk",
+            "green yellow auto rickshaw",
+            "cng auto rickshaw",
+            "three wheeler rickshaw",
+        ],
         "AUTO",
     ),
     "e_rickshaw": (
