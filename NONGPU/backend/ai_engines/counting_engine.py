@@ -14,7 +14,7 @@ WORLD_VEHICLE_PROMPTS = {
         "AUTO",
     ),
     "e_rickshaw": (
-        ["electric rickshaw", "e-rickshaw", "battery rickshaw", "mahindra treo auto"],
+        ["electric rickshaw", "e-rickshaw", "battery rickshaw", "toto rickshaw", "open three wheeler rickshaw", "mahindra treo auto"],
         "E-RICKSHAW",
     ),
     "scooty": (
@@ -113,7 +113,7 @@ class CountingEngine(BaseAIEngine):
 
         allowed = {c.strip().lower() for c in (options.get("count_classes") or DEFAULT_COUNT_CLASSES) if c.strip()}
         eff_thresh = min(conf_thresh, 0.40)
-        world_thresh = min(float(options.get("world_confidence", 0.25)), 0.20)
+        world_thresh = min(float(options.get("world_confidence", 0.25)), 0.16)
 
         coco_allowed = allowed & COCO_COUNT_CLASSES
         need_world = any(k in allowed for k in ("auto_rickshaw", "e_rickshaw", "scooty", "truck", "bus"))
@@ -163,7 +163,7 @@ class CountingEngine(BaseAIEngine):
                         img,
                         conf=world_thresh,
                         iou=0.45,
-                        agnostic_nms=True,
+                        agnostic_nms=False,
                         imgsz=imgsz,
                         device=self.device,
                         verbose=False,
@@ -181,7 +181,17 @@ class CountingEngine(BaseAIEngine):
             except Exception as exc:
                 print(f"[COUNT] YOLO-World vehicle pass skipped: {exc}")
 
-        world_raw.sort(key=lambda x: x[1], reverse=True)
+        def _world_rank_key(item):
+            tag, conf, _ = item
+            if tag in ("AUTO", "E-RICKSHAW"):
+                return conf * 2.2
+            if tag == "SCOOTY":
+                return conf * 1.8
+            if tag == "CAR":
+                return conf * 1.35
+            return conf
+
+        world_raw.sort(key=_world_rank_key, reverse=True)
         world_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
         for tag, wconf, wbox in world_raw:
             if any(_iou(wbox, kbox) >= 0.45 for _, _, kbox in world_kept):

@@ -14,7 +14,7 @@ WORLD_SYNONYMS = {
     "scooter": ["motor scooter", "moped", "scooter"],
     "scooty": ["scooty", "honda activa scooter", "vespa scooter", "motor scooter", "moped"],
     "auto rickshaw": ["auto rickshaw", "bajaj auto rickshaw", "tuk tuk", "three wheeler rickshaw", "piaggio ape auto"],
-    "e-rickshaw": ["electric rickshaw", "e-rickshaw", "battery rickshaw", "mahindra treo auto"],
+    "e-rickshaw": ["electric rickshaw", "e-rickshaw", "battery rickshaw", "toto rickshaw", "open three wheeler rickshaw", "mahindra treo auto"],
     "car": [
         "car", "suv", "mahindra scorpio suv", "sedan car", "hatchback car",
         "maruti suzuki car", "volkswagen car", "chevrolet car", "tesla car",
