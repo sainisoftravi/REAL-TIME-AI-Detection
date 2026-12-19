@@ -268,10 +268,18 @@ class CameraWorker:
                     self._last_count_record_ts = now_cnt
                     summary_parts = []
                     if c["people"] > 0:
-                        summary_parts.append(f"PEOPLE:{c['people']}")
-                    if c["vehicles"] > 0:
-                        summary_parts.append(f"VEHICLES:{c['vehicles']}")
-                    summary_lbl = " | ".join(summary_parts) or "COUNT:0"
+                        summary_parts.append(f"PEOPLE={c['people']}")
+                    if c["cars"] > 0:
+                        summary_parts.append(f"CAR={c['cars']}")
+                    if c["bikes"] > 0:
+                        summary_parts.append(f"BIKE={c['bikes']}")
+                    if c["buses"] > 0:
+                        summary_parts.append(f"BUS={c['buses']}")
+                    if c["trucks"] > 0:
+                        summary_parts.append(f"TRUCK={c['trucks']}")
+                    if c["bicycles"] > 0:
+                        summary_parts.append(f"BICYCLE={c['bicycles']}")
+                    summary_lbl = ", ".join(summary_parts) or "COUNT=0"
                     annotated_snap = cv2.resize(frame, (960, 540))
                     cnt_event = {
                         "ai_type": "count",
