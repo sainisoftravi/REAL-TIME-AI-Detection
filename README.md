@@ -36,7 +36,8 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 
 | Path | Description |
 | :--- | :--- |
-| [setup_host.sh](setup_host.sh) | Host checker/installer (Ubuntu 22–26, RTX 3060/4060/5080) + auto CUDA version matching |
+| [setup_host.sh](setup_host.sh) | GPU host checker/installer (Ubuntu 22–26, RTX 3060/4060/5080) + auto CUDA version matching |
+| [NONGPU/](NONGPU/README.md) | Standalone **CPU-Only Lightweight** package (`setup_host_cpu.sh` + `docker-compose.yml`, all 13 AI use cases, no GPU required) |
 | [Dockerfile](Dockerfile) | Dynamic CUDA (`CUDA_BASE_IMAGE` / `TORCH_INDEX_URL`) + FFmpeg + Python venv image |
 | [docker-compose.yml](docker-compose.yml) | Single-command GPU Docker deployment (`docker compose up -d --build`) |
 | [backend/main.py](backend/main.py) | FastAPI entrypoint & router wiring |
@@ -51,6 +52,7 @@ A GPU-accelerated, multi-camera RTSP video analytics platform built with **FastA
 | [PLAN_TRAFFIC_PARKING_ANPR.md](PLAN_TRAFFIC_PARKING_ANPR.md) | Wrong-Way, Overtake & No-Parking + ANPR plan |
 | [PLAN_INTRUSION_FENCING.md](PLAN_INTRUSION_FENCING.md) | Virtual Laser Fencing / Multi-ROI Intrusion plan |
 | [PLAN_IN_OUT_COUNTING.md](PLAN_IN_OUT_COUNTING.md) | 2-Lane IN & OUT Person/Vehicle Counting plan |
+| [PLAN_LIGHTWEIGHT_CPU.md](PLAN_LIGHTWEIGHT_CPU.md) | Standalone Non-GPU (CPU Lightweight) package plan |
 | [INSTALLATION.md](INSTALLATION.md) | Host setup & Docker deployment guide |
 
 ---

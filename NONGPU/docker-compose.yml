@@ -1,0 +1,16 @@
+services:
+  realtime-ai-cpu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: realtime-ai-nongpu
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      - DATA_DIR=/app/data
+      - LIGHTWEIGHT_MODE=1
+      - INFER_STRIDE=${INFER_STRIDE:-3}
+    volumes:
+      - ./data:/app/data

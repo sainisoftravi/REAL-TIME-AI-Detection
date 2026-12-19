@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-AI Real-Time Video Analytics (ANPR + PPE + Object + FR)</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Multi-AI Real-Time Video Analytics (ANPR • PPE • Object • FR)</h1>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span id="camCountBadge" style="font-size:13px; color:#8b949e;">0 Live Streams</span>
+      <button class="sec" id="showAllBtn" style="display:none;" onclick="setFocusCam(null)">Show All Cameras Grid</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="left-col">
+      <div id="videoGrid" class="video-grid"></div>
+
+      <div class="panel">
+        <h2>AI Confidence Thresholds</h2>
+        <div class="row">
+          <label for="confSlider" style="min-width:210px;">ANPR / Standard AI (OD, Count, FR):</label>
+          <input type="range" id="confSlider" min="20" max="98" value="75" oninput="document.getElementById('confVal').innerText = this.value + '%'" />
+          <strong id="confVal" style="color:#00e599; min-width:44px;">75%</strong>
+        </div>
+        <div class="row" style="margin-bottom:0;">
+          <label for="worldConfSlider" style="min-width:210px;">Weapon / Fire / PPE / Custom OD:</label>
+          <input type="range" id="worldConfSlider" min="10" max="90" value="25" oninput="document.getElementById('worldConfVal').innerText = this.value + '%'" />
+          <strong id="worldConfVal" style="color:#ffd700; min-width:44px;">25%</strong>
+          <button onclick="saveConfidence()">Apply Confidence</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Manage Video Sources (RTSP / YouTube / Video URL / File Upload)</h2>
+        <div class="row">
+          <input type="hidden" id="editCamId" value="" />
+          <input type="text" id="camName" placeholder="Source Name (e.g. Gate 1 / Test Video)" style="width:190px;" />
+          <input type="text" id="camUrl" placeholder="rtsp://... or YouTube URL (https://youtu.be/...) or .mp4 URL" style="flex:1; min-width:240px;" />
+          <button id="saveCamBtn" onclick="saveCamera()">+ Add URL Source</button>
+          <button class="sec" id="cancelEditBtn" style="display:none;" onclick="resetCamForm()">Cancel</button>
+        </div>
+        <div class="row" style="background:#0d1117; padding:8px 12px; border-radius:6px; border:1px solid #30363d;">
+          <strong style="font-size:12px; color:#58a6ff;">Or Attach Video File:</strong>
+          <input type="file" id="videoFileInput" accept="video/*,.mp4,.avi,.mkv,.mov,.webm" style="flex:1; min-width:200px;" />
+          <button class="roi" id="uploadVideoBtn" onclick="uploadVideoSource()">⬆ Upload Video &amp; Run AI</button>
+        </div>
+        <div class="ai-selector">
+          <strong style="color:#8b949e;">Select AI Modules for this RTSP:</strong>
+          <label><input type="checkbox" name="aiMod" value="anpr" checked onchange="togglePpeOptionsVisibility()" /> ANPR (Plates)</label>
+          <label><input type="checkbox" name="aiMod" value="ppe" onchange="togglePpeOptionsVisibility()" /> PPE (Helmet/Jacket/Gloves/Shoes)</label>
+          <label><input type="checkbox" name="aiMod" value="object" onchange="toggleObjectOptionsVisibility()" /> Object Detection</label>
+          <label><input type="checkbox" name="aiMod" value="fr" /> Face Recognition</label>
+          <label><input type="checkbox" name="aiMod" value="count" onchange="toggleCountOptionsVisibility()" /> People &amp; Vehicle Count</label>
+          <label><input type="checkbox" name="aiMod" value="fire" /> Fire &amp; Smoke</label>
+          <label><input type="checkbox" name="aiMod" value="weapon" /> Weapon Detection</label>
+          <label><input type="checkbox" name="aiMod" value="emotion" /> Emotion (Mood)</label>
+          <label><input type="checkbox" name="aiMod" value="behavior" /> Behavior / Fight (Instigator)</label>
+          <label><input type="checkbox" name="aiMod" value="traffic" onchange="toggleTrafficOptionsVisibility()" /> Traffic (Wrong-Way / Overtake)</label>
+          <label><input type="checkbox" name="aiMod" value="parking" onchange="toggleParkingOptionsVisibility()" /> Parking (No-Parking / Wrong-Slot)</label>
+          <label><input type="checkbox" name="aiMod" value="intrusion" onchange="toggleIntrusionOptionsVisibility()" /> Laser Fence / Intrusion (Multi-ROI)</label>
+          <label><input type="checkbox" name="aiMod" value="in_out" onchange="toggleInOutOptionsVisibility()" /> 2-Lane IN / OUT Count</label>
+        </div>
+        <div id="ppeOptionsRow" class="ai-selector" style="display:none; border-color:#f8514955;">
+          <strong style="color:#ff7b72;">PPE Compliance Rules (With / Without):</strong>
+          <div class="ppe-rule-item"><span>Helmet:</span>
+            <select data-ppe-rule="helmet">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Jacket / Vest:</span>
+            <select data-ppe-rule="jacket">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Gloves:</span>
+            <select data-ppe-rule="gloves">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Shoes / Boots:</span>
+            <select data-ppe-rule="shoes">
+              <option value="both" selected>With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="ppe-rule-item"><span>Mask:</span>
+            <select data-ppe-rule="mask">
+              <option value="both">With &amp; Without</option>
+              <option value="without">Without Only (Alert)</option>
+              <option value="with">With Only</option>
+              <option value="off" selected>Off</option>
+            </select>
+          </div>
+        </div>
+        <div id="objectOptionsRow" class="ai-selector" style="display:none; border-color:#d2992255; flex-direction:column; align-items:stretch;">
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%;">
+            <strong style="color:#e3b341;">Objects to Detect <span id="objSelectedBadge" style="font-weight:400; color:#8b949e;">(All 80+ COCO)</span>:</strong>
+            <input type="text" id="objectClassesInput" placeholder="Selected objects (blank = All 80+ COCO)" style="flex:1; min-width:200px;" oninput="syncObjectChipsFromInput()" />
+            <input type="text" id="objSearchInput" placeholder="Search 80+ objects..." style="width:165px;" oninput="renderObjectPresetChips()" />
+            <input type="text" id="customObjInput" placeholder="Add custom (e.g. dustbin)" style="width:170px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomObjectTag();}" />
+            <button type="button" class="roi" style="padding:4px 8px;" onclick="addCustomObjectTag()">+ Add</button>
+            <button type="button" class="sec" style="padding:4px 8px;" onclick="clearObjectSelection()">All COCO (80+)</button>
+          </div>
+          <div id="objectPresetChips" class="obj-chips"></div>
+        </div>
+        <div id="countOptionsRow" class="ai-selector" style="display:none; border-color:#39d35355;">
+          <strong style="color:#56d364;">Count Filter (Select What to Count):</strong>
+          <label><input type="checkbox" name="countClass" value="person" checked /> Person</label>
+          <label><input type="checkbox" name="countClass" value="car" checked /> Car</label>
+          <label><input type="checkbox" name="countClass" value="motorcycle" checked /> Bike / Motorcycle</label>
+          <label><input type="checkbox" name="countClass" value="bus" checked /> Bus</label>
+          <label><input type="checkbox" name="countClass" value="truck" checked /> Truck</label>
+          <label><input type="checkbox" name="countClass" value="bicycle" checked /> Bicycle</label>
+        </div>
+        <div id="trafficOptionsRow" class="ai-selector" style="display:none; border-color:#ff6b0066;">
+          <strong style="color:#ffa657;">Traffic Violation Options:</strong>
+          <label><input type="checkbox" name="trafficRule" value="wrong_way" checked /> Wrong Way</label>
+          <label><input type="checkbox" name="trafficRule" value="overtake" checked /> Illegal Overtake</label>
+          <div class="ppe-rule-item"><span>Allowed Direction:</span>
+            <select id="trafficDirection">
+              <option value="down" selected>Down (Incoming)</option>
+              <option value="up">Up (Outgoing)</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+          <label><input type="checkbox" id="trafficAnpr" checked /> Auto-Read Number Plate (ANPR)</label>
+        </div>
+        <div id="parkingOptionsRow" class="ai-selector" style="display:none; border-color:#e3b34166;">
+          <strong style="color:#ffd700;">Parking Violation Options:</strong>
+          <label><input type="checkbox" name="parkingRule" value="no_parking" checked /> No-Parking Zone</label>
+          <label><input type="checkbox" name="parkingRule" value="wrong_parking" checked /> Wrong Parking (Multi-Slot)</label>
+          <div class="ppe-rule-item"><span>Dwell Limit:</span>
+            <select id="parkingDwellSec">
+              <option value="5">5 sec</option>
+              <option value="10" selected>10 sec</option>
+              <option value="20">20 sec</option>
+              <option value="30">30 sec</option>
+              <option value="60">60 sec</option>
+            </select>
+          </div>
+          <label><input type="checkbox" id="parkingAnpr" checked /> Auto-Read Number Plate (ANPR)</label>
+        </div>
+        <div id="intrusionOptionsRow" class="ai-selector" style="display:none; border-color:#ff004466;">
+          <strong style="color:#ff6b8b;">Laser Fence / Intrusion Targets (Draw 1 or more Polygon ROIs on video):</strong>
+          <label><input type="checkbox" name="intrusionTarget" value="person" checked /> Person</label>
+          <label><input type="checkbox" name="intrusionTarget" value="vehicle" /> Vehicle (Car/Bike/Bus/Truck)</label>
+          <label><input type="checkbox" name="intrusionTarget" value="animal" /> Animal</label>
+        </div>
+        <div id="inOutOptionsRow" class="ai-selector" style="display:none; border-color:#00e59966;">
+          <strong style="color:#00e599;">2-Lane IN / OUT Targets (Draw IN &amp; OUT Polygon ROIs on video, or use center line):</strong>
+          <label><input type="checkbox" name="inOutClass" value="person" checked /> Person</label>
+          <label><input type="checkbox" name="inOutClass" value="car" checked /> Car</label>
+          <label><input type="checkbox" name="inOutClass" value="motorcycle" checked /> Bike / Motorcycle</label>
+          <label><input type="checkbox" name="inOutClass" value="bus" checked /> Bus</label>
+          <label><input type="checkbox" name="inOutClass" value="truck" checked /> Truck</label>
+          <label><input type="checkbox" name="inOutClass" value="bicycle" checked /> Bicycle</label>
+          <label style="margin-left:auto; color:#ffd700;"><input type="checkbox" id="inOutRecord" checked /> Save Crossing Pic &amp; Clip</label>
+        </div>
+        <div id="cameraList"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Face Recognition (FR) Gallery Enrollment</h2>
+        <div class="row">
+          <input type="text" id="faceName" placeholder="Person Name (e.g. John Doe)" style="width:200px;" />
+          <input type="file" id="faceFile" accept="image/*" />
+          <button onclick="enrollFace()">+ Enroll Face</button>
+        </div>
+        <div id="faceGalleryList" class="face-grid"></div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <h2 style="margin:0 0 10px 0; font-size:16px; color:#00e599; display:flex; justify-content:space-between; align-items:center;">
+        <span>Live AI Detections (Click to Zoom / Watch Clip)</span>
+        <button class="sec" style="padding:4px 10px; font-size:12px;" onclick="clearPlates()">Clear</button>
+      </h2>
+      <div class="filter-tabs">
+        <button class="tab-active" data-filter="all" onclick="setFeedFilter('all')">All</button>
+        <button class="sec" data-filter="anpr" onclick="setFeedFilter('anpr')">ANPR</button>
+        <button class="sec" data-filter="ppe" onclick="setFeedFilter('ppe')">PPE</button>
+        <button class="sec" data-filter="object" onclick="setFeedFilter('object')">Object</button>
+        <button class="sec" data-filter="fr" onclick="setFeedFilter('fr')">FR</button>
+        <button class="sec" data-filter="count" onclick="setFeedFilter('count')">Count</button>
+        <button class="sec" data-filter="fire" onclick="setFeedFilter('fire')">Fire</button>
+        <button class="sec" data-filter="weapon" onclick="setFeedFilter('weapon')">Weapon</button>
+        <button class="sec" data-filter="emotion" onclick="setFeedFilter('emotion')">Emotion</button>
+        <button class="sec" data-filter="behavior" onclick="setFeedFilter('behavior')">Behavior/Fight</button>
+        <button class="sec" data-filter="traffic" onclick="setFeedFilter('traffic')">Traffic</button>
+        <button class="sec" data-filter="parking" onclick="setFeedFilter('parking')">Parking</button>
+        <button class="sec" data-filter="intrusion" onclick="setFeedFilter('intrusion')">Intrusion</button>
+        <button class="sec" data-filter="in_out" onclick="setFeedFilter('in_out')">IN/OUT</button>
+      </div>
+      <div class="feed-list" id="plateFeed"></div>
+    </div>
+  </div>
+
+  <!-- Interactive Zoom + Video Lightbox Modal -->
+  <div id="inspectModal" class="modal-backdrop" onclick="if(event.target === this) closeInspectModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <span id="modalPlateText" style="font-size:22px; font-weight:800; color:#00e599; letter-spacing:1px;"></span>
+          <span id="modalMeta" style="font-size:13px; color:#8b949e; margin-left:12px;"></span>
+        </div>
+
+        <div class="zoom-toolbar">
+          <span style="font-size:12px; color:#8b949e;">Image Zoom (Scroll / Drag):</span>
+          <button class="sec" style="padding:4px 10px;" onclick="stepZoom(-0.4)">−</button>
+          <strong id="zoomLevelLabel" style="color:#00e599; min-width:48px; text-align:center; font-size:13px;">100%</strong>
+          <button class="sec" style="padding:4px 10px;" onclick="stepZoom(0.4)">+</button>
+          <button class="roi" style="padding:4px 10px;" onclick="resetZoom()">Reset</button>
+        </div>
+
+        <button class="sec" onclick="closeInspectModal()">Close (Esc)</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="modal-pane">
+          <div class="zoom-viewport" id="vpVehicle">
+            <img id="modalVehicleImg" src="" alt="Context View" />
+          </div>
+          <div class="modal-pane-label">
+            <span>1. Context Capture</span>
+            <a id="modalVehicleDownload" href="#" download style="color:#00e599; text-decoration:none; font-size:11px;">⬇ Download Picture</a>
+          </div>
+        </div>
+
+        <div class="modal-pane">
+          <div class="zoom-viewport" id="vpPlate">
+            <img id="modalPlateImg" src="" alt="Detail Close-Up" />
+          </div>
+          <div class="modal-pane-label">
+            <span>2. Subject / Plate Close-Up</span>
+            <a id="modalPlateDownload" href="#" download style="color:#00e599; text-decoration:none; font-size:11px;">⬇ Download Crop</a>
+          </div>
+        </div>
+
+        <div class="modal-pane">
+          <div class="modal-video-wrap">
+            <video id="modalVideoPlayer" controls autoplay loop muted playsinline></video>
+          </div>
+          <div class="modal-pane-label">
+            <span>3. Live Detection Video Clip</span>
+            <a id="modalVideoDownload" href="#" download style="color:#00e599; text-decoration:none; font-size:11px;">⬇ Download MP4</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/inspect_modal.js"></script>
+  <script src="/static/js/roi_drawer.js"></script>
+  <script src="/static/js/face_gallery.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

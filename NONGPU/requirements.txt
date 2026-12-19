@@ -1,0 +1,14 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+pydantic>=2.7.0
+numpy>=1.26.0
+opencv-python-headless>=4.10.0
+fast-alpr>=0.2.0
+onnxruntime>=1.19.0,<1.23.0
+ultralytics>=8.3.0
+lapx>=0.5.5
+open-clip-torch>=2.24.0
+insightface>=0.7.3
+hsemotion-onnx>=0.3.0
+yt-dlp>=2024.10.0
