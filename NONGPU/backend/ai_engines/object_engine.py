@@ -13,8 +13,11 @@ WORLD_SYNONYMS = {
     "dustbin": ["trash can", "garbage bin", "plastic waste bin", "dustbin"],
     "scooter": ["motor scooter", "moped", "scooter"],
     "scooty": ["motor scooter", "moped", "scooter"],
-    "auto rickshaw": ["auto rickshaw", "tuk tuk", "three wheeler rickshaw"],
-    "e-rickshaw": ["electric rickshaw", "battery rickshaw", "tuk tuk"],
+    "auto rickshaw": ["auto rickshaw", "tuk tuk", "three wheeler"],
+    "e-rickshaw": ["electric rickshaw", "battery rickshaw", "electric auto rickshaw"],
+    "car": ["car", "suv", "sedan", "hatchback", "jeep"],
+    "truck": ["cargo truck", "lorry", "semi truck", "delivery truck", "dump truck"],
+    "bus": ["passenger bus", "city bus", "school bus"],
     "bag": ["backpack", "handbag", "tote bag", "bag"],
     "luggage": ["suitcase", "luggage bag"],
     "fridge": ["refrigerator", "fridge"],
@@ -84,13 +87,13 @@ class ObjectDetectionEngine(BaseAIEngine):
                 try:
                     prompts, reverse_map = self._expand_world_prompts(requested)
                     model = self._get_world_model(prompts)
-                    results = model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
+                    results = model.predict(img, conf=eff_thresh, iou=0.45, agnostic_nms=True, imgsz=imgsz, device=self.device, verbose=False)
                 except Exception as exc:
                     print(f"[OBJECT] YOLO-World error ({exc}); using COCO model.")
                     use_world = False
-                    results = self.coco_model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
+                    results = self.coco_model.predict(img, conf=eff_thresh, iou=0.50, agnostic_nms=True, imgsz=imgsz, device=self.device, verbose=False)
             else:
-                results = self.coco_model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
+                results = self.coco_model.predict(img, conf=eff_thresh, iou=0.50, agnostic_nms=True, imgsz=imgsz, device=self.device, verbose=False)
 
         allowed = set(requested)
         items = []

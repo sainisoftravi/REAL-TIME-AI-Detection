@@ -8,10 +8,15 @@ from backend.core.roi_utils import extract_subject_and_context
 
 COCO_COUNT_CLASSES = {"person", "car", "motorcycle", "bus", "truck", "bicycle"}
 
-INDIAN_VEHICLE_PROMPTS = {
+# Descriptive prompts help YOLO-World separate SUVs (e.g. Scorpio/Bolero) from real cargo trucks,
+# and distinguish Auto-Rickshaws, E-Rickshaws, and Scooties.
+WORLD_VEHICLE_PROMPTS = {
     "auto_rickshaw": (["auto rickshaw", "tuk tuk", "three wheeler"], "AUTO"),
     "e_rickshaw": (["electric rickshaw", "battery rickshaw", "electric auto rickshaw"], "E-RICKSHAW"),
-    "scooty": (["motor scooter", "moped"], "SCOOTY"),
+    "scooty": (["motor scooter", "moped", "scooty"], "SCOOTY"),
+    "car": (["car", "suv", "sedan", "hatchback", "jeep"], "CAR"),
+    "truck": (["cargo truck", "lorry", "semi truck", "delivery truck", "dump truck"], "TRUCK"),
+    "bus": (["passenger bus", "city bus", "school bus"], "BUS"),
 }
 
 
@@ -40,7 +45,7 @@ def _containment(inner: tuple, outer: tuple) -> float:
 
 
 class CountingEngine(BaseAIEngine):
-    """Real-time People & Vehicle Counting (Person, Car, Bike, Bus, Truck, Bicycle, Auto-Rickshaw, E-Rickshaw, Scooty)."""
+    """Real-time People & Vehicle Counting (Person, Car/SUV, Bike, Scooty, Auto-Rickshaw, E-Rickshaw, Bus, Truck, Bicycle)."""
 
     ai_type = "count"
 
@@ -61,7 +66,7 @@ class CountingEngine(BaseAIEngine):
             wname = os.environ.get("WORLD_MODEL_NAME", "yolov8m-worldv2.pt")
             wpath = os.path.join(MODELS_DIR, wname)
             ref = wpath if os.path.exists(wpath) else wname
-            print(f"[COUNT] Loading YOLO-World ({ref}) for Auto-Rickshaw / E-Rickshaw / Scooty...")
+            print(f"[COUNT] Loading YOLO-World ({ref}) for vehicle disambiguation (SUV/Car vs Truck/Auto/Scooty)...")
             self.world_model = YOLOWorld(ref)
         pt = tuple(prompts)
         if pt != self._world_prompts:
@@ -78,12 +83,21 @@ class CountingEngine(BaseAIEngine):
         world_thresh = min(float(options.get("world_confidence", 0.25)), 0.28)
 
         coco_allowed = allowed & COCO_COUNT_CLASSES
-        extra_allowed = [k for k in INDIAN_VEHICLE_PROMPTS if k in allowed]
+        need_world = any(k in allowed for k in ("auto_rickshaw", "e_rickshaw", "scooty", "truck", "bus"))
 
         coco_raw: list[tuple[str, float, tuple[int, int, int, int]]] = []
         if coco_allowed:
             with self.lock:
-                results = self.model.predict(img, conf=eff_thresh, imgsz=imgsz, device=self.device, verbose=False)
+                # agnostic_nms=True prevents a single SUV (e.g. Scorpio) from getting both 'car' and 'truck' boxes
+                results = self.model.predict(
+                    img,
+                    conf=eff_thresh,
+                    iou=0.50,
+                    agnostic_nms=True,
+                    imgsz=imgsz,
+                    device=self.device,
+                    verbose=False,
+                )
             for r in results:
                 names = r.names
                 for box in r.boxes:
@@ -97,11 +111,16 @@ class CountingEngine(BaseAIEngine):
                     coco_raw.append((cls_name, conf, (x1 + ox, y1 + oy, x2 + ox, y2 + oy)))
 
         world_raw: list[tuple[str, float, tuple[int, int, int, int]]] = []
-        if extra_allowed:
+        if need_world:
+            world_keys = [k for k in WORLD_VEHICLE_PROMPTS if k in allowed]
+            # Always include 'car' in world prompts when disambiguating truck/bus/auto so SUVs resolve to CAR
+            if "car" not in world_keys and ("truck" in allowed or "bus" in allowed):
+                world_keys.append("car")
+
             prompts = []
             prompt_to_tag = {}
-            for key in extra_allowed:
-                plist, tag = INDIAN_VEHICLE_PROMPTS[key]
+            for key in world_keys:
+                plist, tag = WORLD_VEHICLE_PROMPTS[key]
                 for p in plist:
                     prompts.append(p)
                     prompt_to_tag[p] = tag
@@ -129,9 +148,9 @@ class CountingEngine(BaseAIEngine):
                         x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
                         world_raw.append((tag, conf, (x1 + ox, y1 + oy, x2 + ox, y2 + oy)))
             except Exception as exc:
-                print(f"[COUNT] YOLO-World extra vehicle pass skipped: {exc}")
+                print(f"[COUNT] YOLO-World vehicle pass skipped: {exc}")
 
-        # Deduplicate overlapping YOLO-World hits (e.g. auto_rickshaw vs e_rickshaw on same vehicle)
+        # Keep highest-confidence YOLO-World label per physical vehicle
         world_raw.sort(key=lambda x: x[1], reverse=True)
         world_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
         for tag, wconf, wbox in world_raw:
@@ -139,7 +158,10 @@ class CountingEngine(BaseAIEngine):
                 continue
             world_kept.append((tag, wconf, wbox))
 
-        # Suppress COCO misclassifications (e.g. Auto-Rickshaw detected as truck/bus/car, or Scooty as motorcycle)
+        # Reconcile COCO vs YOLO-World:
+        # 1. AUTO / E-RICKSHAW replaces COCO truck/bus/motorcycle/bicycle/low-conf car
+        # 2. SCOOTY replaces COCO motorcycle/bicycle
+        # 3. CAR (SUV/sedan) replaces misclassified COCO truck/bus (< 0.78 conf)
         coco_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
         for ccls, cconf, cbox in coco_raw:
             replaced = False
@@ -157,23 +179,45 @@ class CountingEngine(BaseAIEngine):
                     if ccls in ("motorcycle", "bicycle") and (iou_val >= 0.40 or inside >= 0.70):
                         replaced = True
                         break
+                elif tag == "CAR" and "car" in allowed:
+                    if ccls in ("truck", "bus") and (iou_val >= 0.45 or inside >= 0.70) and cconf < 0.78:
+                        replaced = True
+                        break
             if not replaced:
                 coco_kept.append((ccls, cconf, cbox))
+
+        # Only add YOLO-World detections that are allowed and not already covered by a kept COCO vehicle
+        coco_vehicle_boxes = [cbox for ccls, _, cbox in coco_kept if ccls != "person"]
+        world_final: list[tuple[str, float, tuple[int, int, int, int]]] = []
+        tag_to_allowed_key = {
+            "AUTO": "auto_rickshaw",
+            "E-RICKSHAW": "e_rickshaw",
+            "SCOOTY": "scooty",
+            "CAR": "car",
+            "TRUCK": "truck",
+            "BUS": "bus",
+        }
+        for tag, wconf, wbox in world_kept:
+            akey = tag_to_allowed_key.get(tag)
+            if akey and akey not in allowed:
+                continue
+            if any(_iou(wbox, cb) >= 0.45 for cb in coco_vehicle_boxes):
+                continue
+            world_final.append((tag, wconf, wbox))
 
         items = []
         counters: dict[str, int] = {}
 
         for cls_name, conf, full_box in coco_kept:
-            counters[cls_name] = counters.get(cls_name, 0) + 1
-            idx_num = counters[cls_name]
+            display_cls = "BIKE" if cls_name == "motorcycle" else cls_name.upper()
+            counters[display_cls] = counters.get(display_cls, 0) + 1
             is_person = cls_name == "person"
             color = (80, 220, 255) if is_person else (0, 230, 140)
-            display_cls = "BIKE" if cls_name == "motorcycle" else cls_name.upper()
             items.append(
                 DetectionItem(
                     ai_type="count",
                     bbox=full_box,
-                    label=f"{display_cls} #{idx_num}",
+                    label=f"{display_cls} #{counters[display_cls]}",
                     confidence=conf,
                     alert_level="info",
                     color=color,
@@ -181,8 +225,9 @@ class CountingEngine(BaseAIEngine):
                 )
             )
 
-        for tag, conf, full_box in world_kept:
+        for tag, conf, full_box in world_final:
             counters[tag] = counters.get(tag, 0) + 1
+            color = (0, 230, 140) if tag in ("CAR", "TRUCK", "BUS") else (0, 215, 255)
             items.append(
                 DetectionItem(
                     ai_type="count",
@@ -190,7 +235,7 @@ class CountingEngine(BaseAIEngine):
                     label=f"{tag} #{counters[tag]}",
                     confidence=conf,
                     alert_level="info",
-                    color=(0, 215, 255),
+                    color=color,
                     should_record=False,
                 )
             )
