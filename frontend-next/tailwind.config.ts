@@ -5,13 +5,12 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        noc: {
-          bg: "#090d16",
-          panel: "#111827",
-          card: "#0d1320",
-          border: "#1f2937",
-          accent: "#00e599",
-          blue: "#3b82f6",
+        brand: {
+          50: "#ecfdf5",
+          100: "#d1fae5",
+          500: "#10b981",
+          600: "#059669",
+          700: "#047857",
         },
       },
     },

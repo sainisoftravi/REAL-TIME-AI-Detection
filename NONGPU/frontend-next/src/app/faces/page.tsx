@@ -45,9 +45,9 @@ export default function FacesPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <div className="bg-[#111827] border border-gray-800 rounded-xl p-5">
-        <h2 className="text-sm font-semibold text-white flex items-center gap-2 mb-4">
-          <UserPlus className="w-4 h-4 text-purple-400" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
+          <UserPlus className="w-4 h-4 text-emerald-600" />
           Enroll Face into Recognition Gallery
         </h2>
         <form onSubmit={handleEnroll} className="flex flex-wrap items-center gap-3">
@@ -57,47 +57,47 @@ export default function FacesPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            className="bg-[#090d16] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white min-w-[220px]"
+            className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 min-w-[220px]"
           />
           <input
             type="file"
             accept="image/*"
             onChange={(e) => setFile(e.target.files?.[0] || null)}
             required
-            className="text-xs text-gray-300"
+            className="text-xs text-slate-600"
           />
           <button
             type="submit"
             disabled={busy}
-            className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-bold disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 shadow-sm"
           >
             {busy ? "Enrolling..." : "+ Enroll Face"}
           </button>
         </form>
       </div>
 
-      <div className="bg-[#111827] border border-gray-800 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-white">Enrolled Identities ({filtered.length})</h3>
+          <h3 className="text-sm font-bold text-slate-900">Enrolled Identities ({filtered.length})</h3>
           <div className="relative">
-            <Search className="w-4 h-4 text-gray-500 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name..."
-              className="bg-[#090d16] border border-gray-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white"
+              className="bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {filtered.map((f) => (
-            <div key={f.filename} className="bg-[#090d16] border border-gray-800 rounded-xl overflow-hidden flex flex-col">
-              <img src={f.image_url} alt={f.name} className="w-full h-36 object-cover bg-black" />
-              <div className="p-2.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-white truncate">{f.name}</span>
-                <button onClick={() => handleDelete(f)} className="text-red-400 hover:text-red-300" title="Remove">
+            <div key={f.filename} className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+              <img src={f.image_url} alt={f.name} className="w-full h-36 object-cover bg-slate-900" />
+              <div className="p-2.5 flex items-center justify-between gap-2 bg-white border-t border-slate-200">
+                <span className="text-xs font-semibold text-slate-900 truncate">{f.name}</span>
+                <button onClick={() => handleDelete(f)} className="text-rose-600 hover:text-rose-700" title="Remove">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>

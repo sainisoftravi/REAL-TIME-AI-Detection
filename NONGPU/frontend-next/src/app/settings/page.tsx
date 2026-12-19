@@ -39,7 +39,7 @@ export default function SettingsPage() {
 
   if (user?.role !== "admin") {
     return (
-      <div className="bg-[#111827] border border-red-500/30 rounded-xl p-6 text-red-400 text-sm">
+      <div className="bg-white border border-rose-200 rounded-2xl p-6 text-rose-700 text-sm shadow-xs">
         Admin privileges are required to access system settings.
       </div>
     );
@@ -47,98 +47,95 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-5xl">
-      {/* Hardware Telemetry */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>GPU Accelerator</span>
-            <Cpu className="w-4 h-4 text-emerald-400" />
+            <Cpu className="w-4 h-4 text-emerald-600" />
           </div>
           {stats?.gpu ? (
             <div className="mt-2 space-y-1">
-              <div className="text-sm font-bold text-white truncate">{stats.gpu.name}</div>
-              <div className="text-xs text-emerald-400">
+              <div className="text-sm font-bold text-slate-900 truncate">{stats.gpu.name}</div>
+              <div className="text-xs font-medium text-emerald-700">
                 VRAM: {stats.gpu.vram_used_mb} / {stats.gpu.vram_total_mb} MB • {stats.gpu.temp_c}°C
               </div>
             </div>
           ) : (
-            <div className="mt-2 text-sm font-bold text-amber-300">CPU Mode ({stats?.cpu_cores || 1} cores)</div>
+            <div className="mt-2 text-sm font-bold text-amber-700">CPU Mode ({stats?.cpu_cores || 1} cores)</div>
           )}
         </div>
 
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>System RAM</span>
-            <Cpu className="w-4 h-4 text-blue-400" />
+            <Cpu className="w-4 h-4 text-teal-600" />
           </div>
-          <div className="mt-2 text-lg font-bold text-white">
-            {stats?.ram.used_mb || 0} <span className="text-xs font-normal text-gray-400">/ {stats?.ram.total_mb || 0} MB</span>
+          <div className="mt-2 text-lg font-bold text-slate-900">
+            {stats?.ram.used_mb || 0} <span className="text-xs font-normal text-slate-500">/ {stats?.ram.total_mb || 0} MB</span>
           </div>
         </div>
 
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Data Disk (/app/data)</span>
-            <HardDrive className="w-4 h-4 text-purple-400" />
+            <HardDrive className="w-4 h-4 text-slate-600" />
           </div>
-          <div className="mt-2 text-lg font-bold text-white">
-            {stats?.disk_used_gb || 0} GB <span className="text-xs font-normal text-gray-400">/ {stats?.disk_total_gb || 0} GB ({stats?.disk_free_gb || 0} GB free)</span>
+          <div className="mt-2 text-lg font-bold text-slate-900">
+            {stats?.disk_used_gb || 0} GB <span className="text-xs font-normal text-slate-500">/ {stats?.disk_total_gb || 0} GB ({stats?.disk_free_gb || 0} GB free)</span>
           </div>
         </div>
       </div>
 
-      {/* Confidence Sliders */}
-      <div className="bg-[#111827] border border-gray-800 rounded-xl p-5 space-y-4">
-        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-emerald-400" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <Sliders className="w-4 h-4 text-emerald-600" />
           AI Detection Confidence Thresholds
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <div className="flex justify-between text-xs mb-1.5">
-              <span className="text-gray-300">Primary Confidence (ANPR / PPE / FR / COCO)</span>
-              <strong className="text-emerald-400">{conf}%</strong>
+              <span className="text-slate-600 font-medium">Primary Confidence (ANPR / PPE / FR / COCO)</span>
+              <strong className="text-emerald-700">{conf}%</strong>
             </div>
-            <input type="range" min={15} max={95} value={conf} onChange={(e) => setConf(Number(e.target.value))} className="w-full accent-emerald-400" />
+            <input type="range" min={15} max={95} value={conf} onChange={(e) => setConf(Number(e.target.value))} className="w-full accent-emerald-600" />
           </div>
 
           <div>
             <div className="flex justify-between text-xs mb-1.5">
-              <span className="text-gray-300">YOLO-World / Custom Vehicle &amp; Object Confidence</span>
-              <strong className="text-amber-400">{worldConf}%</strong>
+              <span className="text-slate-600 font-medium">YOLO-World / Custom Vehicle &amp; Object Confidence</span>
+              <strong className="text-amber-700">{worldConf}%</strong>
             </div>
-            <input type="range" min={10} max={85} value={worldConf} onChange={(e) => setWorldConf(Number(e.target.value))} className="w-full accent-amber-400" />
+            <input type="range" min={10} max={85} value={worldConf} onChange={(e) => setWorldConf(Number(e.target.value))} className="w-full accent-amber-600" />
           </div>
         </div>
-        <button onClick={saveThresholds} className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 text-xs font-bold">
+        <button onClick={saveThresholds} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
           Save Thresholds
         </button>
       </div>
 
-      {/* Storage Retention */}
-      <div className="bg-[#111827] border border-gray-800 rounded-xl p-5 space-y-3">
-        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-          <Trash2 className="w-4 h-4 text-red-400" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-xs">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <Trash2 className="w-4 h-4 text-rose-600" />
           Storage Retention &amp; Cleanup
         </h2>
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="text-gray-300">Delete captures &amp; clips older than:</span>
+          <span className="text-slate-600">Delete captures &amp; clips older than:</span>
           <input
             type="number"
             min={1}
             max={365}
             value={retentionDays}
             onChange={(e) => setRetentionDays(Number(e.target.value))}
-            className="w-20 bg-[#090d16] border border-gray-700 rounded-lg px-2.5 py-1.5 text-white"
+            className="w-20 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-slate-900"
           />
-          <span className="text-gray-400">days</span>
-          <button onClick={runCleanup} className="px-4 py-2 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30 font-semibold hover:bg-red-500/30">
+          <span className="text-slate-500">days</span>
+          <button onClick={runCleanup} className="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-semibold hover:bg-rose-100">
             Save &amp; Run Cleanup Now
           </button>
         </div>
       </div>
 
-      {msg && <div className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">{msg}</div>}
+      {msg && <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">{msg}</div>}
     </div>
   );
 }

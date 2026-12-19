@@ -37,7 +37,7 @@ function fmtTime(sec: number) {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, pollMs } = useAuth();
   const [state, setState] = useState<AppStateResponse | null>(null);
   const [stats, setStats] = useState<EventStatsResponse | null>(null);
   const [gridCols, setGridCols] = useState<1 | 2 | 3>(2);
@@ -55,9 +55,10 @@ export default function DashboardPage() {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 2000);
+    if (!pollMs) return;
+    const id = setInterval(load, pollMs);
     return () => clearInterval(id);
-  }, []);
+  }, [pollMs]);
 
   const cameras = state?.config.cameras || [];
   const activeCount = state?.active_workers.length || 0;
@@ -76,46 +77,46 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Active Cameras</span>
-            <Video className="w-4 h-4 text-emerald-400" />
+            <Video className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-bold text-white mt-2">
-            {activeCount} <span className="text-sm font-normal text-gray-500">/ {cameras.length}</span>
+          <div className="text-2xl font-bold text-slate-900 mt-2">
+            {activeCount} <span className="text-sm font-normal text-slate-400">/ {cameras.length}</span>
           </div>
         </div>
 
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Detections Today</span>
-            <ShieldAlert className="w-4 h-4 text-blue-400" />
+            <ShieldAlert className="w-4 h-4 text-teal-600" />
           </div>
-          <div className="text-2xl font-bold text-white mt-2">{stats?.total_today ?? 0}</div>
+          <div className="text-2xl font-bold text-slate-900 mt-2">{stats?.total_today ?? 0}</div>
         </div>
 
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Critical Alerts</span>
-            <AlertTriangle className="w-4 h-4 text-red-400" />
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
           </div>
-          <div className="text-2xl font-bold text-red-400 mt-2">{stats?.critical_today ?? 0}</div>
+          <div className="text-2xl font-bold text-rose-600 mt-2">{stats?.critical_today ?? 0}</div>
         </div>
 
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Live People</span>
-            <Users className="w-4 h-4 text-sky-400" />
+            <Users className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-bold text-sky-400 mt-2">{totalLivePeople}</div>
+          <div className="text-2xl font-bold text-slate-900 mt-2">{totalLivePeople}</div>
         </div>
 
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4 col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between text-xs text-gray-400">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs col-span-2 lg:col-span-1">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Live Vehicles</span>
-            <Car className="w-4 h-4 text-emerald-400" />
+            <Car className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-bold text-emerald-400 mt-2">{totalLiveVehicles}</div>
+          <div className="text-2xl font-bold text-emerald-700 mt-2">{totalLiveVehicles}</div>
         </div>
       </div>
 
@@ -123,25 +124,25 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Live Multi-Camera Wall</h2>
-            <div className="flex items-center gap-1 bg-[#111827] border border-gray-800 rounded-lg p-1">
+            <h2 className="text-sm font-bold text-slate-900">Live Multi-Camera Wall</h2>
+            <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-xs">
               <button
                 onClick={() => setGridCols(1)}
-                className={`p-1.5 rounded ${gridCols === 1 ? "bg-emerald-500/20 text-emerald-400" : "text-gray-400"}`}
+                className={`p-1.5 rounded-lg ${gridCols === 1 ? "bg-emerald-50 text-emerald-700" : "text-slate-400 hover:text-slate-700"}`}
                 title="1x1 Focus"
               >
                 <Maximize2 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setGridCols(2)}
-                className={`p-1.5 rounded ${gridCols === 2 ? "bg-emerald-500/20 text-emerald-400" : "text-gray-400"}`}
+                className={`p-1.5 rounded-lg ${gridCols === 2 ? "bg-emerald-50 text-emerald-700" : "text-slate-400 hover:text-slate-700"}`}
                 title="2x2 Grid"
               >
                 <Grid2x2 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setGridCols(3)}
-                className={`p-1.5 rounded ${gridCols === 3 ? "bg-emerald-500/20 text-emerald-400" : "text-gray-400"}`}
+                className={`p-1.5 rounded-lg ${gridCols === 3 ? "bg-emerald-50 text-emerald-700" : "text-slate-400 hover:text-slate-700"}`}
                 title="3x3 Grid"
               >
                 <Grid3x3 className="w-4 h-4" />
@@ -155,37 +156,37 @@ export default function DashboardPage() {
               const ioc = inOutCounts[cam.id];
               const pb = playback[cam.id];
               return (
-                <div key={cam.id} className="bg-[#111827] border border-gray-800 rounded-xl overflow-hidden flex flex-col">
-                  <div className="px-3.5 py-2.5 bg-[#0d1320] border-b border-gray-800 flex items-center justify-between gap-2">
+                <div key={cam.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
+                  <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className={`w-2 h-2 rounded-full ${cam.enabled ? "bg-emerald-400" : "bg-gray-600"}`} />
-                      <span className="text-xs font-semibold text-white truncate">{cam.name}</span>
+                      <span className={`w-2 h-2 rounded-full ${cam.enabled ? "bg-emerald-500" : "bg-slate-400"}`} />
+                      <span className="text-xs font-bold text-slate-900 truncate">{cam.name}</span>
                     </div>
                     <div className="flex items-center gap-1 flex-wrap">
                       {(cam.ai_modules || []).map((m) => (
-                        <span key={m} className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-emerald-300 uppercase font-semibold">
+                        <span key={m} className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase font-semibold">
                           {m}
                         </span>
                       ))}
                     </div>
                   </div>
 
-                  <div className="aspect-video bg-black relative">
+                  <div className="aspect-video bg-slate-900 relative">
                     <img src={`/video_feed/${cam.id}`} alt={cam.name} className="w-full h-full object-fill" />
                   </div>
 
                   {pb?.is_vod && (
-                    <div className="px-3 py-2 bg-[#090d16] border-t border-gray-800 flex items-center gap-2 text-xs">
+                    <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center gap-2 text-xs">
                       <button
                         onClick={() => api.playbackAction(cam.id, pb.paused ? "play" : "pause")}
-                        className="p-1 rounded bg-gray-800 text-white"
+                        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700"
                       >
                         {pb.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
                       </button>
-                      <button onClick={() => api.playbackAction(cam.id, "seek_rel", -10)} className="p-1 rounded bg-gray-800 text-gray-300">
+                      <button onClick={() => api.playbackAction(cam.id, "seek_rel", -10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
-                      <button onClick={() => api.playbackAction(cam.id, "seek_rel", 10)} className="p-1 rounded bg-gray-800 text-gray-300">
+                      <button onClick={() => api.playbackAction(cam.id, "seek_rel", 10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
                         <RotateCw className="w-3.5 h-3.5" />
                       </button>
                       <input
@@ -194,32 +195,32 @@ export default function DashboardPage() {
                         max={Math.max(1, pb.duration)}
                         value={pb.position}
                         onChange={(e) => api.playbackAction(cam.id, "seek_abs", Number(e.target.value))}
-                        className="flex-1 accent-emerald-400"
+                        className="flex-1 accent-emerald-600"
                       />
-                      <span className="font-mono text-[11px] text-gray-400">
+                      <span className="font-mono text-[11px] text-slate-500">
                         {fmtTime(pb.position)} / {fmtTime(pb.duration)}
                       </span>
                     </div>
                   )}
 
                   {cam.ai_modules?.includes("count") && lc && (
-                    <div className="px-3 py-2 bg-[#090d16] border-t border-gray-800 text-[11px] text-gray-300 flex flex-wrap gap-x-3 gap-y-1">
-                      <span>People: <strong className="text-sky-400">{lc.people || 0}</strong></span>
-                      <span>Cars: <strong className="text-emerald-400">{lc.cars || 0}</strong></span>
-                      <span>Bikes: <strong className="text-emerald-400">{lc.bikes || 0}</strong></span>
-                      <span>Scooty: <strong className="text-amber-300">{lc.scooties || 0}</strong></span>
-                      <span>Auto: <strong className="text-amber-300">{lc.autos || 0}</strong></span>
-                      <span>E-Rick: <strong className="text-amber-300">{lc.e_rickshaws || 0}</strong></span>
-                      <span>Bus: <strong>{lc.buses || 0}</strong></span>
-                      <span>Truck: <strong>{lc.trucks || 0}</strong></span>
+                    <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                      <span>People: <strong className="text-slate-900">{lc.people || 0}</strong></span>
+                      <span>Cars: <strong className="text-emerald-700">{lc.cars || 0}</strong></span>
+                      <span>Bikes: <strong className="text-emerald-700">{lc.bikes || 0}</strong></span>
+                      <span>Scooty: <strong className="text-amber-700">{lc.scooties || 0}</strong></span>
+                      <span>Auto: <strong className="text-amber-700">{lc.autos || 0}</strong></span>
+                      <span>E-Rick: <strong className="text-amber-700">{lc.e_rickshaws || 0}</strong></span>
+                      <span>Bus: <strong className="text-slate-900">{lc.buses || 0}</strong></span>
+                      <span>Truck: <strong className="text-slate-900">{lc.trucks || 0}</strong></span>
                     </div>
                   )}
 
                   {cam.ai_modules?.includes("in_out") && ioc && (
-                    <div className="px-3 py-2 bg-[#090d16] border-t border-gray-800 text-[11px] flex items-center justify-between">
-                      <span className="text-emerald-400">IN P:{ioc.in_people || 0} V:{ioc.in_vehicles || 0}</span>
-                      <span className="text-orange-400">OUT P:{ioc.out_people || 0} V:{ioc.out_vehicles || 0}</span>
-                      <span className="text-blue-400">NET P:{ioc.net_people || 0} V:{ioc.net_vehicles || 0}</span>
+                    <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-200 text-[11px] flex items-center justify-between font-medium">
+                      <span className="text-emerald-700">IN P:{ioc.in_people || 0} V:{ioc.in_vehicles || 0}</span>
+                      <span className="text-amber-700">OUT P:{ioc.out_people || 0} V:{ioc.out_vehicles || 0}</span>
+                      <span className="text-slate-700">NET P:{ioc.net_people || 0} V:{ioc.net_vehicles || 0}</span>
                     </div>
                   )}
                 </div>
@@ -229,42 +230,44 @@ export default function DashboardPage() {
         </div>
 
         {/* Live Alert Ticker */}
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4 flex flex-col h-[560px]">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-800">
-            <h2 className="text-sm font-semibold text-white">Live Detection Ticker</h2>
-            <span className="text-[11px] text-emerald-400">{detections.length} recent</span>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col h-[560px] shadow-xs">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h2 className="text-sm font-bold text-slate-900">Live Detection Ticker</h2>
+            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+              {detections.length} recent
+            </span>
           </div>
           <div className="flex-1 overflow-y-auto space-y-2.5 pt-3 pr-1">
             {detections.slice(0, 25).map((ev, idx) => (
               <button
                 key={`${ev.id || idx}-${ev.time}`}
                 onClick={() => setSelectedEvent(ev)}
-                className="w-full text-left bg-[#090d16] hover:bg-gray-800/70 border border-gray-800 rounded-lg p-2.5 flex items-center gap-3 transition"
+                className="w-full text-left bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-2.5 flex items-center gap-3 transition"
               >
-                <img src={ev.plate_url} alt={ev.text} className="w-16 h-12 rounded object-cover bg-black shrink-0" />
+                <img src={ev.plate_url} alt={ev.text} className="w-16 h-12 rounded-lg object-cover bg-slate-900 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded font-bold uppercase ${
+                      className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold uppercase ${
                         ev.alert_level === "critical"
-                          ? "bg-red-500/20 text-red-400"
+                          ? "bg-rose-100 text-rose-700"
                           : ev.alert_level === "warning"
-                          ? "bg-amber-500/20 text-amber-400"
-                          : "bg-emerald-500/20 text-emerald-400"
+                          ? "bg-amber-100 text-amber-700"
+                          : "bg-emerald-100 text-emerald-700"
                       }`}
                     >
                       {ev.ai_type}
                     </span>
-                    <span className="text-xs font-bold text-white truncate">{ev.text}</span>
+                    <span className="text-xs font-bold text-slate-900 truncate">{ev.text}</span>
                   </div>
-                  <div className="text-[11px] text-gray-400 mt-1 truncate">
+                  <div className="text-[11px] text-slate-500 mt-1 truncate">
                     {ev.camera} • {ev.conf}% • {ev.time.slice(11)}
                   </div>
                 </div>
               </button>
             ))}
             {detections.length === 0 && (
-              <div className="text-xs text-gray-500 text-center py-12">Waiting for live detections...</div>
+              <div className="text-xs text-slate-400 text-center py-12">Waiting for live detections...</div>
             )}
           </div>
         </div>
@@ -272,31 +275,31 @@ export default function DashboardPage() {
 
       {/* Analytics Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <h3 className="text-sm font-semibold text-white mb-4">Hourly Detection Activity (Today)</h3>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+          <h3 className="text-sm font-bold text-slate-900 mb-4">Hourly Detection Activity (Today)</h3>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={stats?.hourly || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                <XAxis dataKey="hour" stroke="#6b7280" fontSize={10} />
-                <YAxis stroke="#6b7280" fontSize={10} />
-                <Tooltip contentStyle={{ backgroundColor: "#0d1320", borderColor: "#1f2937", fontSize: 12 }} />
-                <Area type="monotone" dataKey="count" stroke="#00e599" fill="#00e599" fillOpacity={0.18} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="hour" stroke="#64748b" fontSize={10} />
+                <YAxis stroke="#64748b" fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderRadius: 10, fontSize: 12 }} />
+                <Area type="monotone" dataKey="count" stroke="#059669" fill="#10b981" fillOpacity={0.18} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-[#111827] border border-gray-800 rounded-xl p-4">
-          <h3 className="text-sm font-semibold text-white mb-4">Detections by AI Module (Today)</h3>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+          <h3 className="text-sm font-bold text-slate-900 mb-4">Detections by AI Module (Today)</h3>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats?.by_ai || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                <XAxis dataKey="ai_type" stroke="#6b7280" fontSize={10} />
-                <YAxis stroke="#6b7280" fontSize={10} />
-                <Tooltip contentStyle={{ backgroundColor: "#0d1320", borderColor: "#1f2937", fontSize: 12 }} />
-                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="ai_type" stroke="#64748b" fontSize={10} />
+                <YAxis stroke="#64748b" fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderRadius: 10, fontSize: 12 }} />
+                <Bar dataKey="count" fill="#0d9488" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

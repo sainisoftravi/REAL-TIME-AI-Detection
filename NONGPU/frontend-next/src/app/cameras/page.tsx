@@ -46,8 +46,8 @@ export default function CamerasPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-white">Camera &amp; AI Pipeline Management</h1>
-          <p className="text-xs text-gray-400">Configure RTSP streams, YouTube/HTTP videos, uploaded clips, ROI polygons, and 13 AI modules.</p>
+          <h1 className="text-lg font-bold text-slate-900">Camera &amp; AI Pipeline Management</h1>
+          <p className="text-xs text-slate-500">Configure RTSP streams, YouTube/HTTP videos, uploaded clips, ROI polygons, and 13 AI modules.</p>
         </div>
         {canEdit && (
           <button
@@ -55,7 +55,7 @@ export default function CamerasPage() {
               setEditingCam(null);
               setShowAdd(true);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm"
           >
             <Plus className="w-4 h-4" /> Add Camera / Source
           </button>
@@ -66,12 +66,12 @@ export default function CamerasPage() {
         {cameras.map((cam) => {
           const online = activeWorkers.has(cam.id);
           return (
-            <div key={cam.id} className="bg-[#111827] border border-gray-800 rounded-xl overflow-hidden flex flex-col">
-              <div className="aspect-video bg-black relative">
+            <div key={cam.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
+              <div className="aspect-video bg-slate-900 relative">
                 <img src={`/video_feed/${cam.id}`} alt={cam.name} className="w-full h-full object-fill" />
                 <span
-                  className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    online ? "bg-emerald-500/90 text-gray-950" : "bg-gray-800/90 text-gray-300"
+                  className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                    online ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-200"
                   }`}
                 >
                   {online ? "LIVE" : "PAUSED"}
@@ -80,48 +80,52 @@ export default function CamerasPage() {
 
               <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                 <div>
-                  <h3 className="text-sm font-bold text-white">{cam.name}</h3>
-                  <p className="text-[11px] text-gray-400 truncate mt-0.5">{cam.rtsp_url}</p>
+                  <h3 className="text-sm font-bold text-slate-900">{cam.name}</h3>
+                  <p className="text-[11px] text-slate-500 truncate mt-0.5">{cam.rtsp_url}</p>
                   <div className="flex flex-wrap gap-1 mt-2.5">
                     {(cam.ai_modules || []).map((m) => (
-                      <span key={m} className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 uppercase font-semibold">
+                      <span key={m} className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase font-semibold">
                         {m}
                       </span>
                     ))}
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
                       {cam.rois?.length || 0} ROI
                     </span>
                   </div>
                 </div>
 
                 {canEdit && (
-                  <div className="flex items-center gap-2 pt-3 border-t border-gray-800">
+                  <div className="flex items-center gap-2 pt-3 border-t border-slate-200">
                     <button
                       onClick={() => setRoiCam(cam)}
-                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-500/30 text-xs font-medium hover:bg-blue-600/30"
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-slate-100 text-slate-800 border border-slate-200 text-xs font-semibold hover:bg-slate-200/70"
                     >
-                      <Crosshair className="w-3.5 h-3.5" /> Draw ROI
+                      <Crosshair className="w-3.5 h-3.5 text-emerald-600" /> Draw ROI
                     </button>
                     <button
                       onClick={() => {
                         setEditingCam(cam);
                         setShowAdd(true);
                       }}
-                      className="p-1.5 rounded-lg bg-gray-800 text-gray-200 hover:bg-gray-700"
+                      className="p-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70"
                       title="Edit Camera & AI"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => handleToggle(cam.id)}
-                      className={`p-1.5 rounded-lg ${cam.enabled ? "bg-amber-500/20 text-amber-400" : "bg-emerald-500/20 text-emerald-400"}`}
+                      className={`p-1.5 rounded-xl border ${
+                        cam.enabled
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      }`}
                       title={cam.enabled ? "Pause Camera" : "Enable Camera"}
                     >
                       <Power className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => handleDelete(cam)}
-                      className="p-1.5 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25"
+                      className="p-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100"
                       title="Delete Camera"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

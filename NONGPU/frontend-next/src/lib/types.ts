@@ -136,19 +136,19 @@ export interface FaceProfile {
 }
 
 export const AI_MODULES: { id: string; label: string; desc: string; color: string }[] = [
-  { id: "anpr", label: "ANPR (Plates)", desc: "Cars, Bikes, Scooty, Auto & E-Rickshaw plates", color: "#00e599" },
-  { id: "ppe", label: "PPE Safety", desc: "Helmet, Jacket, Gloves, Shoes & Mask", color: "#58a6ff" },
-  { id: "object", label: "Object Detection", desc: "80+ COCO + Custom Objects (YOLO-World)", color: "#e3b341" },
-  { id: "fr", label: "Face Recognition", desc: "Multi-face detection & gallery matching", color: "#bc8cff" },
-  { id: "count", label: "People & Vehicle Count", desc: "Live breakdown incl. Auto, E-Rickshaw, Scooty", color: "#56d364" },
-  { id: "fire", label: "Fire & Smoke", desc: "Flame-core & smoke plume alerts", color: "#f97316" },
-  { id: "weapon", label: "Weapon Detection", desc: "Global firearms, blades, explosives & drones", color: "#ef4444" },
-  { id: "emotion", label: "Emotion / Mood", desc: "Happy, Sad, Angry, Fear, Surprise, Neutral", color: "#f472b6" },
-  { id: "behavior", label: "Behavior / Fight", desc: "Group fight instigator & suspicious motion", color: "#fb923c" },
-  { id: "traffic", label: "Traffic + ANPR", desc: "Wrong-way & illegal overtake + plate capture", color: "#ff7b72" },
-  { id: "parking", label: "Parking + ANPR", desc: "No-parking dwell & multi-slot straddling", color: "#facc15" },
-  { id: "intrusion", label: "Laser Fence", desc: "Multi-ROI virtual intrusion alerts", color: "#fb7185" },
-  { id: "in_out", label: "IN / OUT Counter", desc: "2-Lane directional crossing counter", color: "#2dd4bf" },
+  { id: "anpr", label: "ANPR (Plates)", desc: "Cars, Bikes, Scooty, Auto & E-Rickshaw plates", color: "#059669" },
+  { id: "ppe", label: "PPE Safety", desc: "Helmet, Jacket, Gloves, Shoes & Mask", color: "#0d9488" },
+  { id: "object", label: "Object Detection", desc: "80+ COCO + Custom Objects (YOLO-World)", color: "#d97706" },
+  { id: "fr", label: "Face Recognition", desc: "Multi-face detection & gallery matching", color: "#7c3aed" },
+  { id: "count", label: "People & Vehicle Count", desc: "Live breakdown incl. Auto, E-Rickshaw, Scooty", color: "#16a34a" },
+  { id: "fire", label: "Fire & Smoke", desc: "Flame-core & smoke plume alerts", color: "#ea580c" },
+  { id: "weapon", label: "Weapon Detection", desc: "Global firearms, blades, explosives & drones", color: "#dc2626" },
+  { id: "emotion", label: "Emotion / Mood", desc: "Happy, Sad, Angry, Fear, Surprise, Neutral", color: "#db2777" },
+  { id: "behavior", label: "Behavior / Fight", desc: "Group fight instigator & suspicious motion", color: "#d97706" },
+  { id: "traffic", label: "Traffic + ANPR", desc: "Wrong-way & illegal overtake + plate capture", color: "#e11d48" },
+  { id: "parking", label: "Parking + ANPR", desc: "No-parking dwell & multi-slot straddling", color: "#ca8a04" },
+  { id: "intrusion", label: "Laser Fence", desc: "Multi-ROI virtual intrusion alerts", color: "#be123c" },
+  { id: "in_out", label: "IN / OUT Counter", desc: "2-Lane directional crossing counter", color: "#0f766e" },
 ];
 
 export const COUNT_VEHICLES = [
