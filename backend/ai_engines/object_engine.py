@@ -12,12 +12,20 @@ from backend.core.roi_utils import extract_subject_and_context
 WORLD_SYNONYMS = {
     "dustbin": ["trash can", "garbage bin", "plastic waste bin", "dustbin"],
     "scooter": ["motor scooter", "moped", "scooter"],
-    "scooty": ["motor scooter", "moped", "vespa scooter"],
-    "auto rickshaw": ["auto rickshaw", "tuk tuk", "three wheeler"],
-    "e-rickshaw": ["electric rickshaw", "battery rickshaw", "electric auto rickshaw"],
-    "car": ["car", "suv", "sedan", "hatchback", "jeep"],
-    "truck": ["cargo truck", "lorry", "semi truck", "delivery truck", "dump truck"],
-    "bus": ["passenger bus", "city bus", "school bus"],
+    "scooty": ["scooty", "honda activa scooter", "vespa scooter", "motor scooter", "moped"],
+    "auto rickshaw": ["auto rickshaw", "bajaj auto rickshaw", "tuk tuk", "three wheeler rickshaw", "piaggio ape auto"],
+    "e-rickshaw": ["electric rickshaw", "e-rickshaw", "battery rickshaw", "mahindra treo auto"],
+    "car": [
+        "car", "suv", "mahindra scorpio suv", "sedan car", "hatchback car",
+        "maruti suzuki car", "volkswagen car", "chevrolet car", "tesla car",
+        "ferrari sports car", "jeep", "minivan"
+    ],
+    "motorcycle": [
+        "motorcycle", "kawasaki ninja sportbike", "bajaj pulsar motorbike",
+        "honda motorcycle", "royal enfield motorcycle"
+    ],
+    "truck": ["heavy cargo truck", "freight lorry", "semi truck", "container truck", "dump truck", "box truck"],
+    "bus": ["passenger bus", "city bus", "school bus", "coach bus"],
     "bag": ["backpack", "handbag", "tote bag", "bag"],
     "luggage": ["suitcase", "luggage bag"],
     "fridge": ["refrigerator", "fridge"],

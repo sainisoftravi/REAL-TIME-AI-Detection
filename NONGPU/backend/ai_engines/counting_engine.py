@@ -9,12 +9,47 @@ from backend.core.roi_utils import extract_subject_and_context
 COCO_COUNT_CLASSES = {"person", "car", "motorcycle", "bus", "truck", "bicycle"}
 
 WORLD_VEHICLE_PROMPTS = {
-    "auto_rickshaw": (["auto rickshaw", "tuk tuk", "three wheeler"], "AUTO"),
-    "e_rickshaw": (["electric rickshaw", "battery rickshaw", "electric auto rickshaw"], "E-RICKSHAW"),
-    "scooty": (["motor scooter", "moped", "scooty"], "SCOOTY"),
-    "car": (["car", "suv", "sedan", "hatchback", "jeep"], "CAR"),
-    "truck": (["cargo truck", "lorry", "semi truck", "delivery truck", "dump truck"], "TRUCK"),
-    "bus": (["passenger bus", "city bus", "school bus"], "BUS"),
+    "auto_rickshaw": (
+        ["auto rickshaw", "bajaj auto rickshaw", "tuk tuk", "three wheeler rickshaw", "piaggio ape auto"],
+        "AUTO",
+    ),
+    "e_rickshaw": (
+        ["electric rickshaw", "e-rickshaw", "battery rickshaw", "mahindra treo auto"],
+        "E-RICKSHAW",
+    ),
+    "scooty": (
+        ["scooty", "honda activa scooter", "vespa scooter", "motor scooter", "moped"],
+        "SCOOTY",
+    ),
+    "car": (
+        [
+            "car",
+            "suv",
+            "mahindra scorpio suv",
+            "sedan car",
+            "hatchback car",
+            "maruti suzuki car",
+            "volkswagen car",
+            "chevrolet car",
+            "tesla car",
+            "ferrari sports car",
+            "jeep",
+            "minivan",
+        ],
+        "CAR",
+    ),
+    "motorcycle": (
+        ["motorcycle", "kawasaki ninja sportbike", "bajaj pulsar motorbike", "honda motorcycle", "royal enfield motorcycle"],
+        "BIKE",
+    ),
+    "truck": (
+        ["heavy cargo truck", "freight lorry", "semi truck", "container truck", "dump truck", "box truck"],
+        "TRUCK",
+    ),
+    "bus": (
+        ["passenger bus", "city bus", "school bus", "coach bus"],
+        "BUS",
+    ),
 }
 
 
@@ -64,7 +99,7 @@ class CountingEngine(BaseAIEngine):
             wname = os.environ.get("WORLD_MODEL_NAME", "yolov8s-worldv2.pt")
             wpath = os.path.join(MODELS_DIR, wname)
             ref = wpath if os.path.exists(wpath) else wname
-            print(f"[COUNT] Loading YOLO-World ({ref}) for vehicle disambiguation (SUV/Car vs Truck/Auto/Scooty)...")
+            print(f"[COUNT] Loading YOLO-World ({ref}) with full global & Indian vehicle taxonomy...")
             self.world_model = YOLOWorld(ref)
         pt = tuple(prompts)
         if pt != self._world_prompts:
@@ -78,7 +113,7 @@ class CountingEngine(BaseAIEngine):
 
         allowed = {c.strip().lower() for c in (options.get("count_classes") or DEFAULT_COUNT_CLASSES) if c.strip()}
         eff_thresh = min(conf_thresh, 0.40)
-        world_thresh = min(float(options.get("world_confidence", 0.25)), 0.28)
+        world_thresh = min(float(options.get("world_confidence", 0.25)), 0.20)
 
         coco_allowed = allowed & COCO_COUNT_CLASSES
         need_world = any(k in allowed for k in ("auto_rickshaw", "e_rickshaw", "scooty", "truck", "bus"))
@@ -163,15 +198,17 @@ class CountingEngine(BaseAIEngine):
                     if ccls in ("truck", "bus", "motorcycle", "bicycle") and (iou_val >= 0.35 or inside >= 0.65):
                         replaced = True
                         break
-                    if ccls == "car" and (iou_val >= 0.45 or inside >= 0.70) and cconf < 0.80:
+                    if ccls == "car" and (iou_val >= 0.45 or inside >= 0.70) and cconf < 0.85:
                         replaced = True
                         break
                 elif tag == "SCOOTY":
                     if ccls in ("motorcycle", "bicycle") and (iou_val >= 0.40 or inside >= 0.70):
                         replaced = True
                         break
-                elif tag == "CAR" and "car" in allowed:
-                    if ccls in ("truck", "bus") and (iou_val >= 0.45 or inside >= 0.70) and cconf < 0.78:
+                elif tag in ("CAR", "BIKE") and (
+                    ("car" in allowed and tag == "CAR") or ("motorcycle" in allowed and tag == "BIKE")
+                ):
+                    if ccls in ("truck", "bus") and (iou_val >= 0.40 or inside >= 0.65):
                         replaced = True
                         break
             if not replaced:
@@ -184,6 +221,7 @@ class CountingEngine(BaseAIEngine):
             "E-RICKSHAW": "e_rickshaw",
             "SCOOTY": "scooty",
             "CAR": "car",
+            "BIKE": "motorcycle",
             "TRUCK": "truck",
             "BUS": "bus",
         }
@@ -217,7 +255,7 @@ class CountingEngine(BaseAIEngine):
 
         for tag, conf, full_box in world_final:
             counters[tag] = counters.get(tag, 0) + 1
-            color = (0, 230, 140) if tag in ("CAR", "TRUCK", "BUS") else (0, 215, 255)
+            color = (0, 230, 140) if tag in ("CAR", "BIKE", "TRUCK", "BUS") else (0, 215, 255)
             items.append(
                 DetectionItem(
                     ai_type="count",
