@@ -82,8 +82,10 @@ WEAPON_PROMPTS = {
     "main battle tank": "MAIN BATTLE TANK",
     "battle tank": "BATTLE TANK",
     "armored tank with cannon": "BATTLE TANK",
+    "wheeled armored tank": "ARMORED TANK / IFV",
+    "armored fighting vehicle": "ARMORED TANK / IFV",
     "armored vehicle": "ARMORED VEHICLE / APC",
-    "self-propelled howitzer": "SELF-PROPELLED HOWITZER / SPG",
+    "tracked artillery howitzer": "SELF-PROPELLED HOWITZER / SPG",
     "Bofors artillery gun": "BOFORS HOWITZER / ARTILLERY",
     "155mm howitzer cannon": "HOWITZER / BOFORS ARTILLERY",
     "towed artillery howitzer": "TOWED HOWITZER / BOFORS",
@@ -138,7 +140,7 @@ class WeaponEngine(BaseAIEngine):
             return []
 
         infer_img = enhance_low_light(img)
-        eff_thresh = float(options.get("world_confidence", conf_thresh)) if self.is_world else conf_thresh
+        eff_thresh = min(float(options.get("world_confidence", conf_thresh)), 0.22) if self.is_world else conf_thresh
 
         with self.lock:
             results = self.model.predict(
@@ -168,7 +170,7 @@ class WeaponEngine(BaseAIEngine):
         # Prefer specific heavy/launcher classes over generic SMG when boxes overlap
         def _rank(hit):
             lbl, c, _ = hit
-            if "ROCKET" in lbl or "RECOILLESS" in lbl or "ANTI-TANK" in lbl or "ARTILLERY" in lbl or "BOFORS" in lbl:
+            if "TANK" in lbl or "ROCKET" in lbl or "RECOILLESS" in lbl or "ANTI-TANK" in lbl or "BOFORS" in lbl:
                 return c * 1.45
             if "SMG" in lbl:
                 return c * 0.85
