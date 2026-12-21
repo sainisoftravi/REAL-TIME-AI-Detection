@@ -26,8 +26,6 @@ WEAPON_PROMPTS = {
     "heavy machine gun": "HEAVY MACHINE GUN (HMG)",
     "machine gun": "MACHINE GUN",
     "submachine gun": "SUBMACHINE GUN (SMG)",
-    "Uzi submachine gun": "SUBMACHINE GUN (UZI)",
-    "P90 submachine gun": "SUBMACHINE GUN (PDW)",
     # Shotguns
     "pump action shotgun": "SHOTGUN (PUMP-ACTION)",
     "double barrel shotgun": "SHOTGUN (DOUBLE-BARREL)",
@@ -63,6 +61,11 @@ WEAPON_PROMPTS = {
     "flashbang grenade": "FLASHBANG / STUN GRENADE",
     "molotov cocktail": "MOLOTOV COCKTAIL",
     "rocket launcher": "ROCKET LAUNCHER / RPG",
+    "shoulder-fired rocket launcher": "ROCKET LAUNCHER / RPG",
+    "RPG rocket launcher": "ROCKET LAUNCHER / RPG",
+    "bazooka rocket launcher": "ROCKET LAUNCHER / RPG",
+    "anti-tank rocket launcher": "ANTI-TANK ROCKET LAUNCHER",
+    "recoilless rifle": "RECOILLESS RIFLE / LAUNCHER",
     "grenade launcher": "GRENADE LAUNCHER",
     "anti-tank missile": "ANTI-TANK MISSILE",
     "mortar launcher": "MORTAR LAUNCHER",
@@ -143,13 +146,13 @@ class WeaponEngine(BaseAIEngine):
                 conf=eff_thresh,
                 iou=0.45,
                 max_det=50,
-                agnostic_nms=True,
+                agnostic_nms=False,
                 imgsz=imgsz,
                 device=self.device,
                 verbose=False,
             )
 
-        items = []
+        raw_hits = []
         for r in results:
             names = r.names
             for box in r.boxes:
@@ -160,18 +163,42 @@ class WeaponEngine(BaseAIEngine):
                 raw_name = str(names.get(cls_id, cls_id))
                 weapon_type = self._format_label(raw_name)
                 x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
+                raw_hits.append((weapon_type, conf, (x1 + ox, y1 + oy, x2 + ox, y2 + oy)))
 
-                items.append(
-                    DetectionItem(
-                        ai_type="weapon",
-                        bbox=(x1 + ox, y1 + oy, x2 + ox, y2 + oy),
-                        label=weapon_type,
-                        confidence=conf,
-                        alert_level="violation",
-                        color=(0, 0, 255),
-                        should_record=True,
-                    )
+        def _rank(hit):
+            lbl, c, _ = hit
+            if "ROCKET" in lbl or "RECOILLESS" in lbl or "ANTI-TANK" in lbl or "ARTILLERY" in lbl or "BOFORS" in lbl:
+                return c * 1.45
+            if "SMG" in lbl:
+                return c * 0.85
+            return c
+
+        def _iou(a, b):
+            ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+            ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+            inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+            if inter <= 0:
+                return 0.0
+            return inter / float((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+
+        raw_hits.sort(key=_rank, reverse=True)
+        items = []
+        kept_boxes = []
+        for weapon_type, conf, bbox in raw_hits:
+            if any(_iou(bbox, kb) >= 0.45 for kb in kept_boxes):
+                continue
+            kept_boxes.append(bbox)
+            items.append(
+                DetectionItem(
+                    ai_type="weapon",
+                    bbox=bbox,
+                    label=weapon_type,
+                    confidence=conf,
+                    alert_level="violation",
+                    color=(0, 0, 255),
+                    should_record=True,
                 )
+            )
         return items
 
     def infer_roi(self, roi_crop, offset: tuple[int, int], conf_thresh: float, options: dict) -> list[DetectionItem]:
