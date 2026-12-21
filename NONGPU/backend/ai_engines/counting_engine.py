@@ -101,6 +101,8 @@ class CountingEngine(BaseAIEngine):
         self.model = YOLO(model_ref)
         self.world_model = None
         self._world_prompts: tuple[str, ...] = ()
+        self._frame_idx = 0
+        self._last_world_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
 
     def _get_world(self, prompts: list[str]):
         if self.world_model is None:
@@ -151,7 +153,9 @@ class CountingEngine(BaseAIEngine):
                     coco_raw.append((cls_name, conf, (x1 + ox, y1 + oy, x2 + ox, y2 + oy)))
 
         world_raw: list[tuple[str, float, tuple[int, int, int, int]]] = []
-        if need_world:
+        self._frame_idx += 1
+        run_world_now = need_world and (self._frame_idx % 2 == 1 or not self._last_world_kept)
+        if run_world_now:
             world_keys = [k for k in WORLD_VEHICLE_PROMPTS if k in allowed]
             if "car" not in world_keys and ("truck" in allowed or "bus" in allowed):
                 world_keys.append("car")
@@ -172,7 +176,7 @@ class CountingEngine(BaseAIEngine):
                         conf=world_thresh,
                         iou=0.45,
                         agnostic_nms=False,
-                        imgsz=imgsz,
+                        imgsz=min(imgsz, 480),
                         device=self.device,
                         verbose=False,
                     )
@@ -199,12 +203,16 @@ class CountingEngine(BaseAIEngine):
                 return conf * 1.35
             return conf
 
-        world_raw.sort(key=_world_rank_key, reverse=True)
-        world_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
-        for tag, wconf, wbox in world_raw:
-            if any(_iou(wbox, kbox) >= 0.45 for _, _, kbox in world_kept):
-                continue
-            world_kept.append((tag, wconf, wbox))
+        if run_world_now:
+            world_raw.sort(key=_world_rank_key, reverse=True)
+            world_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
+            for tag, wconf, wbox in world_raw:
+                if any(_iou(wbox, kbox) >= 0.45 for _, _, kbox in world_kept):
+                    continue
+                world_kept.append((tag, wconf, wbox))
+            self._last_world_kept = world_kept
+        else:
+            world_kept = self._last_world_kept if need_world else []
 
         coco_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
         for ccls, cconf, cbox in coco_raw:

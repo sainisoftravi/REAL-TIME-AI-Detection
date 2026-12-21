@@ -61,10 +61,13 @@ class MultiCameraAIManager:
             "video_url": f"/captures/{video_file}",
         }
 
-        try:
-            event_obj["id"] = db.insert_event(event_obj)
-        except Exception as exc:
-            print(f"[DB] Failed to persist detection event: {exc}")
+        def _persist_bg(ev):
+            try:
+                ev["id"] = db.insert_event(ev)
+            except Exception as exc:
+                print(f"[DB] Failed to persist detection event: {exc}")
+
+        threading.Thread(target=_persist_bg, args=(event_obj,), daemon=True).start()
 
         with self.state_lock:
             self.recent_events.appendleft(event_obj)
