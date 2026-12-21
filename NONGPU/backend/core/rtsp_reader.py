@@ -93,7 +93,10 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
                 if stream_url:
                     return stream_url, not is_live
         except Exception as exc:
-            print(f"[WARN] yt-dlp failed to resolve '{src}': {exc}")
+            msg = str(exc)
+            print(f"[WARN] yt-dlp failed to resolve '{src}': {msg}")
+            if "sign in to confirm" in msg.lower() or "cookies" in msg.lower():
+                return "ERR:YouTube requires data/youtube_cookies.txt or Upload MP4", False
             return "", False
 
     is_vod = not lower.endswith(".m3u8")
@@ -118,6 +121,7 @@ class LatestFrameReader:
         self._seek_frame: int | None = None
         self.frame_seq = 0
         self.source_title = ""
+        self.last_error = ""
         self._vod_consumed = threading.Event()
         self._vod_consumed.set()
 
@@ -126,8 +130,12 @@ class LatestFrameReader:
 
     def _open_capture(self):
         playable, is_vod = resolve_video_source(self.url)
+        if playable.startswith("ERR:"):
+            self.last_error = playable[4:]
+            return None, False
         if not playable:
             return None, False
+        self.last_error = ""
         if playable:
             base_no_ext = os.path.splitext(playable)[0]
             sidecar = f"{base_no_ext}.title.txt"

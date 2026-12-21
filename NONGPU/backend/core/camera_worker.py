@@ -236,7 +236,11 @@ class CameraWorker:
         while self.running:
             frame, new_seq = self.reader.read_with_seq(last_seq)
             if frame is None:
-                time.sleep(0.008)
+                if getattr(self.reader, "last_error", ""):
+                    self.latest_jpeg = self._make_placeholder_jpeg(self.reader.last_error)
+                    time.sleep(0.5)
+                else:
+                    time.sleep(0.008)
                 continue
             last_seq = new_seq
 
