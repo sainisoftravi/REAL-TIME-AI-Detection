@@ -239,7 +239,7 @@ class CameraWorker:
                 if not self._ai_busy:
                     self._ai_pending = (frame.copy(), polygons, conf_thresh, world_conf, start_t)
                     self._ai_event.set()
-                boxes = list(self._latest_boxes) if (time.time() - self._latest_boxes_ts) <= 0.75 else []
+                boxes = list(self._latest_boxes) if (time.time() - self._latest_boxes_ts) <= 2.5 else []
                 c = dict(self.live_counts)
                 ioc = dict(self.in_out_counts)
 

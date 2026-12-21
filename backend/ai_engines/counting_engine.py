@@ -106,8 +106,8 @@ class CountingEngine(BaseAIEngine):
         self.model = YOLO(model_ref)
         self.world_model = None
         self._world_prompts: tuple[str, ...] = ()
-        self._frame_idx = 0
-        self._last_world_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
+        self._cam_frame_idx: dict[str, int] = {}
+        self._cam_last_world: dict[str, list[tuple[str, float, tuple[int, int, int, int]]]] = {}
 
     def _get_world(self, prompts: list[str]):
         if self.world_model is None:
@@ -158,8 +158,11 @@ class CountingEngine(BaseAIEngine):
                     coco_raw.append((cls_name, conf, (x1 + ox, y1 + oy, x2 + ox, y2 + oy)))
 
         world_raw: list[tuple[str, float, tuple[int, int, int, int]]] = []
-        self._frame_idx += 1
-        run_world_now = need_world and (self._frame_idx % 2 == 1 or not self._last_world_kept)
+        cam_key = str(options.get("_cam_id") or "default")
+        c_idx = self._cam_frame_idx.get(cam_key, 0) + 1
+        self._cam_frame_idx[cam_key] = c_idx
+        prev_world = self._cam_last_world.get(cam_key, [])
+        run_world_now = need_world and (c_idx % 2 == 1 or not prev_world)
         if run_world_now:
             world_keys = [k for k in WORLD_VEHICLE_PROMPTS if k in allowed]
             if "car" not in world_keys and ("truck" in allowed or "bus" in allowed):
@@ -219,9 +222,9 @@ class CountingEngine(BaseAIEngine):
                 if any(_iou(wbox, kbox) >= 0.45 for _, _, kbox in world_kept):
                     continue
                 world_kept.append((tag, wconf, wbox))
-            self._last_world_kept = world_kept
+            self._cam_last_world[cam_key] = world_kept
         else:
-            world_kept = self._last_world_kept if need_world else []
+            world_kept = prev_world if need_world else []
 
         coco_kept: list[tuple[str, float, tuple[int, int, int, int]]] = []
         for ccls, cconf, cbox in coco_raw:
