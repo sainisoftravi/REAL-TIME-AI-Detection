@@ -284,7 +284,7 @@ export default function DashboardPage() {
                 <XAxis dataKey="hour" stroke="#64748b" fontSize={10} />
                 <YAxis stroke="#64748b" fontSize={10} />
                 <Tooltip contentStyle={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderRadius: 10, fontSize: 12 }} />
-                <Area type="monotone" dataKey="count" stroke="#059669" fill="#10b981" fillOpacity={0.18} />
+                <Area type="monotone" dataKey="count" stroke="#059669" fill="#10b981" fillOpacity={0.18} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -299,7 +299,7 @@ export default function DashboardPage() {
                 <XAxis dataKey="ai_type" stroke="#64748b" fontSize={10} />
                 <YAxis stroke="#64748b" fontSize={10} />
                 <Tooltip contentStyle={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderRadius: 10, fontSize: 12 }} />
-                <Bar dataKey="count" fill="#0d9488" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="count" fill="#0d9488" radius={[6, 6, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
