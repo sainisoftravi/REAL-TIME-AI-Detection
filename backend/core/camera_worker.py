@@ -8,6 +8,7 @@ from backend.core.rtsp_reader import LatestFrameReader
 from backend.core.tracker import EventTrackManager
 from backend.core.clip_recorder import ClipBuffer
 from backend.core.roi_utils import compile_polygons, normalize_lighting
+from backend.core.reverse_face_lookup import extract_names_from_title
 
 
 class CameraWorker:
@@ -31,6 +32,7 @@ class CameraWorker:
         self.in_out_counts = {"in_people": 0, "in_vehicles": 0, "out_people": 0, "out_vehicles": 0, "net_people": 0, "net_vehicles": 0}
         self._last_recorded_counts = None
         self._last_count_record_ts = 0.0
+        self._title_seeded = False
 
         # Async AI decoupling state so video rendering never blocks on GPU inference
         self._ai_lock = threading.Lock()
@@ -111,6 +113,16 @@ class CameraWorker:
 
             try:
                 clean_frame, polygons, conf_thresh, world_conf, frame_ts = job
+                if (
+                    not self._title_seeded
+                    and self.reader.source_title
+                    and "fr" in (self.ai_modules or [])
+                    and self.manager.registry.is_loaded("fr")
+                ):
+                    self._title_seeded = True
+                    title_names = extract_names_from_title(self.reader.source_title)
+                    if title_names:
+                        self.manager.registry.get("fr").auto_seed_names(title_names)
                 h, w = clean_frame.shape[:2]
                 all_detections = []
 

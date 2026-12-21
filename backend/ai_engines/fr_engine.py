@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import uuid
 import threading
 import cv2
@@ -9,6 +10,8 @@ from insightface.app import FaceAnalysis
 from backend.config import FACE_DIR, MODELS_DIR
 from backend.ai_engines.base import BaseAIEngine, DetectionItem
 from backend.core.roi_utils import extract_face_and_context
+from backend.core.reverse_face_lookup import identify_face_bytes
+from backend.core.web_face_fetcher import fetch_candidate_face_urls, download_image_bytes
 
 GALLERY_PATH = os.path.join(FACE_DIR, "gallery.json")
 
@@ -22,6 +25,9 @@ class FaceRecognitionEngine(BaseAIEngine):
         super().__init__()
         self.gallery_lock = threading.Lock()
         self.gallery = []
+        self._unknown_lock = threading.Lock()
+        self._unknown_cache: list[tuple[np.ndarray, float]] = []
+        self._seeded_names: set[str] = set()
         print("[FR] Loading InsightFace buffalo_l on GPU...")
         self.app = FaceAnalysis(
             name=os.environ.get("FR_MODEL_NAME", "buffalo_l"),
@@ -137,6 +143,84 @@ class FaceRecognitionEngine(BaseAIEngine):
                 return best_name, best_sim, True
             return "UNKNOWN", max(0.0, best_sim), False
 
+    def auto_seed_names(self, names: list[str], samples_per_person: int = 3):
+        """Background-fetches & enrolls public figures (e.g. from YouTube titles) once per name."""
+        to_fetch = []
+        with self._unknown_lock:
+            for n in names:
+                low = n.strip().lower()
+                if low and low not in self._seeded_names:
+                    self._seeded_names.add(low)
+                    to_fetch.append(n.strip())
+        if not to_fetch:
+            return
+
+        def _worker():
+            for person_name in to_fetch:
+                with self.gallery_lock:
+                    already = sum(1 for g in self.gallery if g["name"].strip().lower() == person_name.lower())
+                if already >= samples_per_person:
+                    continue
+                urls = fetch_candidate_face_urls(person_name, max_urls=14)
+                added = 0
+                for u in urls:
+                    if already + added >= samples_per_person:
+                        break
+                    img_b = download_image_bytes(u)
+                    if not img_b:
+                        continue
+                    try:
+                        self.enroll_face(person_name, img_b, require_single_face=True, min_face_px=56, min_det_score=0.60, dedup_sim=0.92)
+                        added += 1
+                    except ValueError:
+                        continue
+                if added:
+                    print(f"[FR-AUTO] Auto-seeded {added} face(s) for '{person_name}' from YouTube/Web.")
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _schedule_unknown_identify(self, img: np.ndarray, bbox: tuple[int, int, int, int], emb: np.ndarray):
+        """Deduplicates unknown face embeddings and runs reverse image search in a background thread."""
+        now = time.time()
+        with self._unknown_lock:
+            self._unknown_cache = [(v, ts) for v, ts in self._unknown_cache if (now - ts) < 300.0]
+            if len(self._unknown_cache) > 80:
+                self._unknown_cache = self._unknown_cache[-40:]
+            for prev_emb, _ in self._unknown_cache:
+                if float(np.dot(emb, prev_emb)) >= 0.55:
+                    return
+            self._unknown_cache.append((emb, now))
+
+        ih, iw = img.shape[:2]
+        x1, y1, x2, y2 = bbox
+        fw, fh = max(1, x2 - x1), max(1, y2 - y1)
+        pad_x, pad_y = int(fw * 0.45), int(fh * 0.45)
+        cx1, cy1 = max(0, x1 - pad_x), max(0, y1 - pad_y)
+        cx2, cy2 = min(iw, x2 + pad_x), min(ih, y2 + pad_y)
+        crop = img[cy1:cy2, cx1:cx2]
+        if crop.size == 0:
+            return
+        ok, buf = cv2.imencode(".jpg", crop, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+        if not ok:
+            return
+        crop_bytes = buf.tobytes()
+
+        def _lookup():
+            try:
+                person_name = identify_face_bytes(crop_bytes)
+                if not person_name:
+                    return
+                print(f"[FR-AUTO] Reverse search identified unknown face as: {person_name}")
+                try:
+                    self.enroll_face(person_name, crop_bytes, require_single_face=False, min_face_px=36, min_det_score=0.45, dedup_sim=0.92)
+                except ValueError:
+                    pass
+                self.auto_seed_names([person_name], samples_per_person=3)
+            except Exception as exc:
+                print(f"[FR-AUTO] Reverse lookup error: {exc}")
+
+        threading.Thread(target=_lookup, daemon=True).start()
+
     def _run(self, img, ox: int, oy: int, conf_thresh: float, options: dict) -> list[DetectionItem]:
         if img is None or img.size == 0:
             return []
@@ -153,7 +237,11 @@ class FaceRecognitionEngine(BaseAIEngine):
             x1, y1, x2, y2 = [int(v) for v in f.bbox]
             if (x2 - x1) < 16 or (y2 - y1) < 16:
                 continue
-            name, sim, matched = self._match(f.normed_embedding.astype(np.float32), fr_thresh)
+            emb = f.normed_embedding.astype(np.float32)
+            name, sim, matched = self._match(emb, fr_thresh)
+            if not matched and options.get("fr_auto_identify", True):
+                if det_score >= 0.60 and (x2 - x1) >= 48 and (y2 - y1) >= 48:
+                    self._schedule_unknown_identify(img, (x1, y1, x2, y2), emb)
             color = (255, 130, 80) if matched else (180, 180, 255)
             items.append(
                 DetectionItem(

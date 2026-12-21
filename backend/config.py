@@ -46,6 +46,7 @@ DEFAULT_AI_OPTIONS = {
     "in_out_classes": ["person", "car", "motorcycle", "bus", "truck", "bicycle"],
     "in_out_record": True,
     "fr_threshold": 0.45,
+    "fr_auto_identify": True,
 }
 
 

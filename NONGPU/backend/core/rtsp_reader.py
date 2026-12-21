@@ -42,7 +42,15 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
                     info = info["entries"][0]
 
                 is_live = bool(info.get("is_live", False))
+                vid_title = str(info.get("title") or "")
                 vid_id = re.sub(r"[^A-Za-z0-9_-]", "", str(info.get("id") or "webvid"))
+                title_sidecar = os.path.join(VIDEOS_DIR, f"yt_{vid_id}.title.txt")
+                if vid_title and not os.path.exists(title_sidecar):
+                    try:
+                        with open(title_sidecar, "w", encoding="utf-8") as tf:
+                            tf.write(vid_title)
+                    except OSError:
+                        pass
 
                 if not is_live:
                     existing = [
@@ -101,6 +109,7 @@ class LatestFrameReader:
         self.current_frame = 0
         self._seek_frame: int | None = None
         self.frame_seq = 0
+        self.source_title = ""
         self._vod_consumed = threading.Event()
         self._vod_consumed.set()
 
@@ -111,6 +120,15 @@ class LatestFrameReader:
         playable, is_vod = resolve_video_source(self.url)
         if not playable:
             return None, False
+        if playable:
+            base_no_ext = os.path.splitext(playable)[0]
+            sidecar = f"{base_no_ext}.title.txt"
+            if os.path.exists(sidecar):
+                try:
+                    with open(sidecar, "r", encoding="utf-8") as tf:
+                        self.source_title = tf.read().strip()
+                except OSError:
+                    pass
         if playable.lower().startswith("rtsp"):
             cap = cv2.VideoCapture(playable, cv2.CAP_FFMPEG)
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)

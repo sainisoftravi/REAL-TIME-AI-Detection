@@ -284,6 +284,21 @@ export function AiConfigModal({ editing, onClose, onSaved }: Props) {
             </div>
           )}
 
+          {aiModules.includes("fr") && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
+              <span className="font-bold text-emerald-700">Face Recognition (FR) Options:</span>
+              <label className="flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  className="accent-emerald-600"
+                  checked={(opts as Record<string, unknown>).fr_auto_identify !== false}
+                  onChange={(e) => setOpts({ ...opts, fr_auto_identify: e.target.checked } as AIOptions)}
+                />
+                Auto-Identify Unknown Faces via Web / Google Search (Zero Enrollment)
+              </label>
+            </div>
+          )}
+
           {aiModules.includes("count") && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
               <div className="text-xs font-bold text-emerald-700 mb-2">Count Filter (People &amp; Vehicles)</div>
