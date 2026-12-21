@@ -76,7 +76,16 @@ WEAPON_PROMPTS = {
     "quadcopter drone": "DRONE / UAV",
     "military drone": "MILITARY DRONE / UAV",
     "military tank": "BATTLE TANK",
+    "main battle tank": "MAIN BATTLE TANK",
+    "battle tank": "BATTLE TANK",
+    "armored tank with cannon": "BATTLE TANK",
     "armored vehicle": "ARMORED VEHICLE / APC",
+    "self-propelled howitzer": "SELF-PROPELLED HOWITZER / SPG",
+    "Bofors artillery gun": "BOFORS HOWITZER / ARTILLERY",
+    "155mm howitzer cannon": "HOWITZER / BOFORS ARTILLERY",
+    "towed artillery howitzer": "TOWED HOWITZER / BOFORS",
+    "field artillery gun": "FIELD ARTILLERY GUN",
+    "anti-aircraft autocannon": "ANTI-AIRCRAFT GUN (BOFORS/AAA)",
     "artillery cannon": "ARTILLERY CANNON",
 }
 
