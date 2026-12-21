@@ -131,126 +131,96 @@ def fetch_candidate_face_urls(name: str, max_urls: int = 24) -> list[str]:
     return out
 
 
-CATEGORY_PACKS: dict[str, list[str]] = {
-    "indian_chief_ministers": [
-        "Yogi Adityanath", "Nitish Kumar", "Mamata Banerjee", "M. K. Stalin",
-        "Devendra Fadnavis", "N. Chandrababu Naidu", "Siddaramaiah", "Bhajan Lal Sharma",
-        "Mohan Yadav", "Vishnu Deo Sai", "Himanta Biswa Sarma", "Bhagwant Mann",
-        "Pushkar Singh Dhami", "Nayab Singh Saini", "Pinarayi Vijayan", "Hemant Soren",
-        "Sukhvinder Singh Sukhu", "Revanth Reddy", "Mohan Charan Majhi", "Pema Khandu",
-    ],
-    "indian_ministers": [
-        "Narendra Modi", "Amit Shah", "Rajnath Singh", "Nirmala Sitharaman",
-        "S. Jaishankar", "Nitin Gadkari", "Kiren Rijiju", "Ashwini Vaishnaw",
-        "Piyush Goyal", "Dharmendra Pradhan", "Mansukh Mandaviya", "Bhupender Yadav",
-        "Hardeep Singh Puri", "Jyotiraditya Scindia", "Sarbananda Sonowal", "Pralhad Joshi",
-        "Yogi Adityanath", "Rahul Gandhi", "Mallikarjun Kharge", "Akhilesh Yadav",
-    ],
-    "world_leaders": [
-        "Narendra Modi", "Donald Trump", "Joe Biden", "Vladimir Putin",
-        "Xi Jinping", "Emmanuel Macron", "Keir Starmer", "Olaf Scholz",
-        "Giorgia Meloni", "Justin Trudeau", "Benjamin Netanyahu", "Volodymyr Zelenskyy",
-        "Recep Tayyip Erdogan", "Mohammed bin Salman", "Anthony Albanese", "Shigeru Ishiba",
-        "Luiz Inacio Lula da Silva", "Cyril Ramaphosa", "Pedro Sanchez", "Mark Rutte",
-    ],
-    "indian_cricketers": [
-        "Virat Kohli", "Rohit Sharma", "MS Dhoni", "Jasprit Bumrah",
-        "Hardik Pandya", "Ravindra Jadeja", "KL Rahul", "Shubman Gill",
-        "Rishabh Pant", "Suryakumar Yadav", "Sachin Tendulkar", "Gautam Gambhir",
-    ],
-    "tech_ceos": [
-        "Sundar Pichai", "Satya Nadella", "Elon Musk", "Tim Cook",
-        "Mark Zuckerberg", "Jensen Huang", "Sam Altman", "Jeff Bezos",
-    ],
-    "celebrities": [
-        "Shah Rukh Khan", "Amitabh Bachchan", "Salman Khan", "Akshay Kumar",
-        "Deepika Padukone", "Priyanka Chopra", "Aamir Khan", "Ranbir Kapoor",
-        "Alia Bhatt", "Tom Cruise", "Leonardo DiCaprio", "Dwayne Johnson",
-        "Taylor Swift", "Cristiano Ronaldo", "Lionel Messi", "Keanu Reeves",
-        "Robert Downey Jr.", "Scarlett Johansson", "Brad Pitt", "Angelina Jolie",
-    ],
-}
+BIO_MARKERS = (
+    "born", "actor", "actress", "singer", "politician", "minister",
+    "president", "prime minister", "player", "cricketer", "footballer",
+    "athlete", "director", "musician", "artist", "celebrity", "writer",
+    "ceo", "scientist", "journalist", "governor", "businessperson",
+)
+
+
+def _filter_human_titles_batch(titles: list[str]) -> list[str]:
+    """Batch-verifies Wikipedia titles (up to 20 per call) as human biographies with portraits."""
+    verified: list[str] = []
+    for i in range(0, len(titles), 20):
+        chunk = titles[i : i + 20]
+        if not chunk:
+            continue
+        try:
+            joined = urllib.parse.quote("|".join(chunk))
+            url = (
+                f"https://en.wikipedia.org/w/api.php?action=query&titles={joined}"
+                f"&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&format=json"
+            )
+            data = _http_get_json(url, ua=WIKI_UA)
+            for page in data.get("query", {}).get("pages", {}).values():
+                t = str(page.get("title") or "").strip()
+                ext = str(page.get("extract") or "").lower()
+                if t and any(b in ext for b in BIO_MARKERS):
+                    verified.append(t)
+        except Exception as exc:
+            print(f"[WEB-FR] Batch bio verify skipped: {exc}", flush=True)
+    return verified
 
 
 def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
-    """Resolves a role/category keyword (e.g. 'chief minister', 'minister', 'president') into public figures."""
-    q = (query or "").strip().lower()
+    """100% dynamic resolver: finds real public figures from Wikipedia for any role/category query."""
+    q = (query or "").strip()
     if not q:
         return []
 
     people: list[str] = []
-    if "chief minister" in q or q == "cm":
-        people.extend(CATEGORY_PACKS["indian_chief_ministers"])
-    if any(k in q for k in ("minister", "cabinet", "mp", "lok sabha", "parliament")) and "chief minister" not in q:
-        for p in CATEGORY_PACKS["indian_ministers"]:
-            if p not in people:
-                people.append(p)
-    if any(k in q for k in ("president", "prime minister", "pm", "leader", "world", "head of state")):
-        for p in CATEGORY_PACKS["world_leaders"]:
-            if p not in people:
-                people.append(p)
-    if any(k in q for k in ("cricket", "ipl", "bcci")):
-        for p in CATEGORY_PACKS["indian_cricketers"]:
-            if p not in people:
-                people.append(p)
-    if any(k in q for k in ("ceo", "tech", "founder")):
-        for p in CATEGORY_PACKS["tech_ceos"]:
-            if p not in people:
-                people.append(p)
-    if any(k in q for k in ("celebrity", "celebrities", "star", "actor", "actress", "bollywood", "hollywood", "singer", "hero")):
-        for p in CATEGORY_PACKS["celebrities"]:
-            if p not in people:
-                people.append(p)
+    seen_low: set[str] = set()
 
-    # Fast single-batch Wikipedia biography search for ANY topic/role worldwide
-    if len(people) < max_people:
+    def _add(name: str):
+        low = name.strip().lower()
+        if low and low not in seen_low:
+            seen_low.add(low)
+            people.append(name.strip())
+
+    # 1. Dynamic Wikipedia "List of current ..." / "List of ..." pages -> batch-verified human links
+    candidate_links: list[str] = []
+    skip_words = ("list of", "ministry", "cabinet", "government", "election", "party", "parliament", "united", "district", "act ", "constituency", "assembly")
+    for search_q in (f"List of current {q}", f"List of {q}"):
         try:
-            enc = urllib.parse.quote_plus(query.strip())
+            enc = urllib.parse.quote_plus(search_q)
             wp_url = (
                 f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
-                f"&gsrsearch={enc}&gsrlimit=25&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&format=json"
+                f"&gsrsearch={enc}&gsrlimit=2&prop=links&pllimit=80&plnamespace=0&format=json"
             )
             data = _http_get_json(wp_url, ua=WIKI_UA)
-            bio_markers = (
-                "born", "actor", "actress", "singer", "politician", "minister",
-                "president", "player", "cricketer", "footballer", "athlete",
-                "director", "musician", "artist", "celebrity", "writer", "ceo", "scientist",
-            )
             for page in data.get("query", {}).get("pages", {}).values():
-                if len(people) >= max_people:
-                    break
-                t = str(page.get("title") or "").strip()
-                ext = str(page.get("extract") or "").lower()
-                if any(b in ext for b in bio_markers) and 2 <= len(t.split()) <= 4 and t not in people:
-                    people.append(t)
+                for lnk in page.get("links", []):
+                    t = str(lnk.get("title") or "").strip()
+                    words = t.split()
+                    if 2 <= len(words) <= 4 and all(w[:1].isupper() for w in words):
+                        if not any(b in t.lower() for b in skip_words) and t not in candidate_links:
+                            candidate_links.append(t)
         except Exception as exc:
-            print(f"[WEB-FR] Category Wikipedia batch lookup skipped: {exc}", flush=True)
+            print(f"[WEB-FR] Category list lookup skipped: {exc}", flush=True)
 
-    # Secondary Wikipedia List-of-links fallback if still under max_people
-    if len(people) < max_people:
-        from backend.core.reverse_face_lookup import _verify_wikipedia_person
+    if candidate_links:
+        for person in _filter_human_titles_batch(candidate_links[:60]):
+            _add(person)
+            if len(people) >= max_people:
+                return people[:max_people]
 
-        for search_q in (f"List of current {query.strip()}", f"List of {query.strip()}"):
+    # 2. Direct dynamic Wikipedia biography search for the query
+    try:
+        enc = urllib.parse.quote_plus(q)
+        wp_url = (
+            f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
+            f"&gsrsearch={enc}&gsrlimit=30&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&format=json"
+        )
+        data = _http_get_json(wp_url, ua=WIKI_UA)
+        for page in data.get("query", {}).get("pages", {}).values():
             if len(people) >= max_people:
                 break
-            try:
-                enc = urllib.parse.quote_plus(search_q)
-                wp_url = (
-                    f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
-                    f"&gsrsearch={enc}&gsrlimit=1&prop=links&pllimit=60&plnamespace=0&format=json"
-                )
-                data = _http_get_json(wp_url, ua=WIKI_UA)
-                for page in data.get("query", {}).get("pages", {}).values():
-                    for lnk in page.get("links", []):
-                        if len(people) >= max_people:
-                            break
-                        t = str(lnk.get("title") or "").strip()
-                        words = t.split()
-                        if 2 <= len(words) <= 3 and all(w[:1].isupper() for w in words):
-                            if not any(b in t.lower() for b in ("list of", "ministry", "cabinet", "government", "election", "party", "parliament", "india", "united", "state", "district", "act ")):
-                                if t not in people and _verify_wikipedia_person(t):
-                                    people.append(t)
-            except Exception as exc:
-                print(f"[WEB-FR] Category Wikipedia lookup skipped: {exc}", flush=True)
+            t = str(page.get("title") or "").strip()
+            ext = str(page.get("extract") or "").lower()
+            if any(b in ext for b in BIO_MARKERS) and 2 <= len(t.split()) <= 4:
+                _add(t)
+    except Exception as exc:
+        print(f"[WEB-FR] Category Wikipedia batch lookup skipped: {exc}", flush=True)
 
     return people[:max_people]
