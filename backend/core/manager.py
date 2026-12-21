@@ -18,6 +18,7 @@ class MultiCameraAIManager:
         db.init_db()
         self.cfg = load_config()
         self.state_lock = threading.Lock()
+        self.sync_lock = threading.Lock()
         self.workers: dict[str, CameraWorker] = {}
         past_events, _ = db.query_events(limit=80)
         self.recent_events = deque(past_events, maxlen=80)
@@ -76,26 +77,29 @@ class MultiCameraAIManager:
         return os.path.join(SAVE_DIR, video_file)
 
     def sync_workers(self):
-        desired = {
-            c["id"]: c for c in self.cfg.get("cameras", []) if c.get("enabled", True) and c.get("rtsp_url")
-        }
+        with self.sync_lock:
+            desired = {
+                c["id"]: c for c in self.cfg.get("cameras", []) if c.get("enabled", True) and c.get("rtsp_url")
+            }
 
-        for cam_id in list(self.workers.keys()):
-            worker = self.workers[cam_id]
-            if cam_id not in desired or desired[cam_id]["rtsp_url"] != worker.rtsp_url:
-                print(f"Stopping camera worker: {worker.name} ({cam_id})")
-                worker.stop()
-                del self.workers[cam_id]
-            else:
-                worker.name = desired[cam_id]["name"]
-                worker.rois = desired[cam_id].get("rois", [])
-                new_ais = desired[cam_id].get("ai_modules", ["anpr"])
-                worker.ai_modules = new_ais
-                worker.ai_options = desired[cam_id].get("ai_options", {})
-                if any(not self.registry.is_loaded(m) for m in new_ais):
-                    threading.Thread(target=self.registry.preload, args=(list(new_ais),), daemon=True).start()
+            for cam_id in list(self.workers.keys()):
+                worker = self.workers.get(cam_id)
+                if worker is None:
+                    continue
+                if cam_id not in desired or desired[cam_id]["rtsp_url"] != worker.rtsp_url:
+                    print(f"Stopping camera worker: {worker.name} ({cam_id})")
+                    self.workers.pop(cam_id, None)
+                    worker.stop()
+                else:
+                    worker.name = desired[cam_id]["name"]
+                    worker.rois = desired[cam_id].get("rois", [])
+                    new_ais = desired[cam_id].get("ai_modules", ["anpr"])
+                    worker.ai_modules = new_ais
+                    worker.ai_options = desired[cam_id].get("ai_options", {})
+                    if any(not self.registry.is_loaded(m) for m in new_ais):
+                        threading.Thread(target=self.registry.preload, args=(list(new_ais),), daemon=True).start()
 
-        for cam_id, cam_cfg in desired.items():
-            if cam_id not in self.workers:
-                print(f"Starting camera worker: {cam_cfg['name']} ({cam_cfg['rtsp_url']}) -> AI: {cam_cfg.get('ai_modules', ['anpr'])}")
-                self.workers[cam_id] = CameraWorker(cam_cfg, self)
+            for cam_id, cam_cfg in desired.items():
+                if cam_id not in self.workers:
+                    print(f"Starting camera worker: {cam_cfg['name']} ({cam_cfg['rtsp_url']}) -> AI: {cam_cfg.get('ai_modules', ['anpr'])}")
+                    self.workers[cam_id] = CameraWorker(cam_cfg, self)
