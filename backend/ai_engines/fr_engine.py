@@ -53,7 +53,15 @@ class FaceRecognitionEngine(BaseAIEngine):
         with self.gallery_lock:
             return [{"id": g["id"], "name": g["name"], "image_url": f"/face_gallery/{g['image']}"} for g in self.gallery]
 
-    def enroll_face(self, name: str, image_bytes: bytes) -> dict:
+    def enroll_face(
+        self,
+        name: str,
+        image_bytes: bytes,
+        require_single_face: bool = False,
+        min_face_px: int = 40,
+        min_det_score: float = 0.45,
+        dedup_sim: float = 0.0,
+    ) -> dict:
         arr = np.frombuffer(image_bytes, dtype=np.uint8)
         img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if img is None:
@@ -63,9 +71,24 @@ class FaceRecognitionEngine(BaseAIEngine):
             faces = self.app.get(img)
         if not faces:
             raise ValueError("No face detected in the uploaded image")
+        if require_single_face and len(faces) > 1:
+            raise ValueError(f"Multiple faces ({len(faces)}) found; skipped group photo")
 
         face = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        fw = float(face.bbox[2] - face.bbox[0])
+        fh = float(face.bbox[3] - face.bbox[1])
+        det_score = float(getattr(face, "det_score", 1.0))
+        if fw < min_face_px or fh < min_face_px or det_score < min_det_score:
+            raise ValueError("Face too small or unclear")
+
         emb = face.normed_embedding.astype(np.float32)
+
+        if dedup_sim > 0.0:
+            clean_name = name.strip().lower()
+            with self.gallery_lock:
+                for g in self.gallery:
+                    if g["name"].strip().lower() == clean_name and float(np.dot(emb, g["vec"])) >= dedup_sim:
+                        raise ValueError("Duplicate angle already enrolled")
 
         face_id = f"face-{uuid.uuid4().hex[:8]}"
         filename = f"{face_id}.jpg"

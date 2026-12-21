@@ -1,16 +1,21 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { UserPlus, Trash2, Search } from "lucide-react";
+import { UserPlus, Trash2, Search, Globe } from "lucide-react";
 import { api } from "@/lib/api";
 import type { FaceProfile } from "@/lib/types";
 
 export default function FacesPage() {
   const [faces, setFaces] = useState<FaceProfile[]>([]);
   const [name, setName] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [webNames, setWebNames] = useState("");
+  const [samplesCount, setSamplesCount] = useState(4);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
+  const [webBusy, setWebBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
 
   const load = async () => {
     const res = await api.listFaces();
@@ -23,32 +28,106 @@ export default function FacesPage() {
 
   const handleEnroll = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !file) return;
+    if (!name.trim() || files.length === 0) return;
     setBusy(true);
+    setErr("");
+    setMsg("");
     try {
-      await api.enrollFace(name.trim(), file);
+      await api.enrollFace(name.trim(), files);
       setName("");
-      setFile(null);
+      setFiles([]);
+      setMsg(`Enrolled ${files.length} photo(s) successfully.`);
       await load();
+    } catch (ex: unknown) {
+      setErr(ex instanceof Error ? ex.message : "Failed to enroll face");
     } finally {
       setBusy(false);
     }
   };
 
+  const handleWebAutoEnroll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const names = webNames
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (names.length === 0) return;
+    setWebBusy(true);
+    setErr("");
+    setMsg("");
+    try {
+      const res = await api.autoEnrollFaces(names, samplesCount);
+      const summary = res.results.map((r) => `${r.name}: ${r.enrolled_count} enrolled`).join(" • ");
+      setMsg(`Web Auto-Enroll complete — ${summary}`);
+      setWebNames("");
+      await load();
+    } catch (ex: unknown) {
+      setErr(ex instanceof Error ? ex.message : "Web auto-enroll failed");
+    } finally {
+      setWebBusy(false);
+    }
+  };
+
   const handleDelete = async (f: FaceProfile) => {
-    if (!confirm(`Remove "${f.name}" from FR Gallery?`)) return;
-    await api.deleteFace(f.filename);
+    if (!confirm(`Remove this photo of "${f.name}" from FR Gallery?`)) return;
+    await api.deleteFace(f.id);
     await load();
   };
 
   const filtered = faces.filter((f) => f.name.toLowerCase().includes(search.toLowerCase()));
 
+  // Group by person name
+  const grouped = filtered.reduce<Record<string, FaceProfile[]>>((acc, f) => {
+    const key = f.name || "Unknown";
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(f);
+    return acc;
+  }, {});
+
   return (
     <div className="space-y-6 max-w-6xl">
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
+      {/* Web / Google Images Auto-Enroll */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <Globe className="w-4 h-4 text-emerald-600" />
+            Auto-Fetch &amp; Enroll Multiple Faces from Web / Google Images
+          </h2>
+          <span className="text-[11px] text-slate-500">Auto-verifies single clear face via InsightFace</span>
+        </div>
+        <form onSubmit={handleWebAutoEnroll} className="flex flex-wrap items-center gap-3">
+          <input
+            type="text"
+            placeholder="Enter names (e.g. Narendra Modi, Amit Shah)"
+            value={webNames}
+            onChange={(e) => setWebNames(e.target.value)}
+            required
+            className="flex-1 min-w-[260px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+          />
+          <select
+            value={samplesCount}
+            onChange={(e) => setSamplesCount(Number(e.target.value))}
+            className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+          >
+            <option value={3}>3 faces / person</option>
+            <option value={4}>4 faces / person</option>
+            <option value={5}>5 faces / person</option>
+          </select>
+          <button
+            type="submit"
+            disabled={webBusy}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 shadow-sm"
+          >
+            {webBusy ? "Fetching & Enrolling..." : "Fetch & Enroll Faces"}
+          </button>
+        </form>
+      </div>
+
+      {/* Manual Multi-Photo Upload */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
           <UserPlus className="w-4 h-4 text-emerald-600" />
-          Enroll Face into Recognition Gallery
+          Manual Upload (Single or Multiple Photos per Person)
         </h2>
         <form onSubmit={handleEnroll} className="flex flex-wrap items-center gap-3">
           <input
@@ -62,7 +141,8 @@ export default function FacesPage() {
           <input
             type="file"
             accept="image/*"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            multiple
+            onChange={(e) => setFiles(Array.from(e.target.files || []))}
             required
             className="text-xs text-slate-600"
           />
@@ -71,14 +151,19 @@ export default function FacesPage() {
             disabled={busy}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 shadow-sm"
           >
-            {busy ? "Enrolling..." : "+ Enroll Face"}
+            {busy ? "Enrolling..." : `+ Enroll ${files.length || ""} Photo(s)`}
           </button>
         </form>
+        {msg && <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">{msg}</div>}
+        {err && <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{err}</div>}
       </div>
 
+      {/* Gallery Grouped by Person */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-bold text-slate-900">Enrolled Identities ({filtered.length})</h3>
+          <h3 className="text-sm font-bold text-slate-900">
+            Enrolled Identities ({Object.keys(grouped).length} people • {filtered.length} photos)
+          </h3>
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -91,18 +176,33 @@ export default function FacesPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {filtered.map((f) => (
-            <div key={f.filename} className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-              <img src={f.image_url} alt={f.name} className="w-full h-36 object-cover bg-slate-900" />
-              <div className="p-2.5 flex items-center justify-between gap-2 bg-white border-t border-slate-200">
-                <span className="text-xs font-semibold text-slate-900 truncate">{f.name}</span>
-                <button onClick={() => handleDelete(f)} className="text-rose-600 hover:text-rose-700" title="Remove">
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+        <div className="space-y-5">
+          {Object.entries(grouped).map(([personName, items]) => (
+            <div key={personName} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-900">{personName}</span>
+                <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  {items.length} sample(s)
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                {items.map((f) => (
+                  <div key={f.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+                    <img src={f.image_url} alt={f.name} className="w-full h-28 object-cover bg-slate-900" />
+                    <div className="px-2 py-1.5 flex items-center justify-between gap-1">
+                      <span className="text-[10px] text-slate-500 truncate">{f.id}</span>
+                      <button onClick={() => handleDelete(f)} className="text-rose-600 hover:text-rose-700" title="Remove">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           ))}
+          {filtered.length === 0 && (
+            <div className="text-center text-xs text-slate-400 py-8">No enrolled faces yet. Use Web Auto-Fetch or upload photos above.</div>
+          )}
         </div>
       </div>
     </div>

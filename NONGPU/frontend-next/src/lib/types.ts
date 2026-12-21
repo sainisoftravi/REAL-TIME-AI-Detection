@@ -130,8 +130,8 @@ export interface SystemStatsResponse {
 }
 
 export interface FaceProfile {
+  id: string;
   name: string;
-  filename: string;
   image_url: string;
 }
 

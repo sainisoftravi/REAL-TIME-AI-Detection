@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
       { source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` },
       { source: "/video_feed/:path*", destination: `${BACKEND_URL}/video_feed/:path*` },
       { source: "/captures/:path*", destination: `${BACKEND_URL}/captures/:path*` },
-      { source: "/faces/:path*", destination: `${BACKEND_URL}/faces/:path*` },
+      { source: "/face_gallery/:path*", destination: `${BACKEND_URL}/face_gallery/:path*` },
     ];
   },
 };

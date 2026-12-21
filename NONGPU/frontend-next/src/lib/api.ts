@@ -128,13 +128,21 @@ export const api = {
 
   // Faces
   listFaces: () => req<{ faces: FaceProfile[] }>("/api/faces"),
-  enrollFace: (name: string, file: File) => {
+  enrollFace: (name: string, files: File[]) => {
     const fd = new FormData();
     fd.append("name", name);
-    fd.append("file", file);
+    files.forEach((f) => fd.append("files", f));
     return req<{ status: string }>("/api/faces", { method: "POST", body: fd });
   },
-  deleteFace: (filename: string) => req<{ status: string }>(`/api/faces/${filename}`, { method: "DELETE" }),
+  autoEnrollFaces: (names: string[], samples_per_person = 4) =>
+    req<{ status: string; results: { name: string; enrolled_count: number; candidates_checked: number; skipped: number }[] }>(
+      "/api/faces/auto_enroll",
+      {
+        method: "POST",
+        body: JSON.stringify({ names, samples_per_person }),
+      }
+    ),
+  deleteFace: (faceId: string) => req<{ status: string }>(`/api/faces/${faceId}`, { method: "DELETE" }),
 
   // System
   getSystemStats: () => req<SystemStatsResponse>("/api/system/stats"),
