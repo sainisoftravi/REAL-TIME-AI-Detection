@@ -1,4 +1,3 @@
-import os
 import time
 import threading
 from datetime import datetime
@@ -12,7 +11,7 @@ from backend.core.roi_utils import compile_polygons, normalize_lighting
 
 
 class CameraWorker:
-    """Dedicated capture, multi-ROI polygon multi-AI inference, tracking, and clip recording."""
+    """Dedicated capture, decoupled async multi-AI inference, smooth 30 FPS rendering, tracking, and clip recording."""
 
     def __init__(self, cam_cfg: dict, manager):
         self.cam_id = cam_cfg["id"]
@@ -30,12 +29,18 @@ class CameraWorker:
         self.clip_buffer = ClipBuffer(buffer_seconds=6.5, maxlen=220)
         self.live_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0, "autos": 0, "e_rickshaws": 0, "scooties": 0}
         self.in_out_counts = {"in_people": 0, "in_vehicles": 0, "out_people": 0, "out_vehicles": 0, "net_people": 0, "net_vehicles": 0}
-        self._recent_draw_boxes = []
-        self._recent_draw_ts = 0.0
-        self._frame_idx = 0
-        self._infer_stride = max(1, int(os.environ.get("INFER_STRIDE", "3")))
         self._last_recorded_counts = None
         self._last_count_record_ts = 0.0
+
+        # Async AI decoupling state so video rendering never blocks on GPU inference
+        self._ai_lock = threading.Lock()
+        self._ai_event = threading.Event()
+        self._ai_busy = False
+        self._ai_pending = None
+        self._latest_boxes = []
+        self._latest_boxes_ts = 0.0
+        self._last_polygons = []
+        self._last_w_h = (0, 0)
 
         # Preload AI models in background so video/RTSP displays immediately without blocking
         if self.ai_modules:
@@ -44,6 +49,9 @@ class CameraWorker:
                 args=(list(self.ai_modules),),
                 daemon=True,
             ).start()
+
+        self.ai_thread = threading.Thread(target=self._ai_loop, daemon=True)
+        self.ai_thread.start()
 
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -87,45 +95,160 @@ class CameraWorker:
                 print(f"[WARN] [{self.name}] AI '{ai_type}' inference error: {exc}")
         return results
 
-    def _loop(self):
+    def _ai_loop(self):
+        """Runs AI inference asynchronously on latest frame without stalling video playback."""
         while self.running:
-            frame = self.reader.read()
-            if frame is None:
-                time.sleep(0.03)
+            if not self._ai_event.wait(timeout=0.1):
                 continue
+            self._ai_event.clear()
 
-            start_t = time.time()
-            self._frame_idx += 1
-            run_ai_this_frame = (self._frame_idx % self._infer_stride == 1) or (self._infer_stride <= 1)
-            clean_frame = frame.copy()
-            h, w = frame.shape[:2]
-            conf_thresh = float(self.manager.cfg.get("confidence_threshold", 0.75))
-            world_conf = float(self.manager.cfg.get("world_confidence", 0.25))
-            polygons = compile_polygons(self.rois, w, h)
+            with self._ai_lock:
+                job = self._ai_pending
+                self._ai_pending = None
+                if job is None:
+                    continue
+                self._ai_busy = True
 
-            all_detections = []  # (engine, item, zone_name, poly_pts)
+            try:
+                clean_frame, polygons, conf_thresh, world_conf, frame_ts = job
+                h, w = clean_frame.shape[:2]
+                all_detections = []
 
-            if polygons:
-                overlay = frame.copy()
-                for zone_name, poly_pts, color in polygons:
-                    if run_ai_this_frame:
+                if polygons:
+                    for zone_name, poly_pts, _ in polygons:
                         mask = np.zeros((h, w), dtype=np.uint8)
                         cv2.fillPoly(mask, [poly_pts], 255)
                         masked = cv2.bitwise_and(clean_frame, clean_frame, mask=mask)
-
                         rx, ry, rw, rh = cv2.boundingRect(poly_pts)
                         pad = 16
                         rx1, ry1 = max(0, rx - pad), max(0, ry - pad)
                         rx2, ry2 = min(w, rx + rw + pad), min(h, ry + rh + pad)
                         roi_crop = masked[ry1:ry2, rx1:rx2]
-
                         for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf, polygons, skip_types={"in_out"}):
                             all_detections.append((engine, item, zone_name, poly_pts))
 
+                    if "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
+                        io_eng = self.manager.registry.get("in_out")
+                        io_opts = dict(self.ai_options or {})
+                        io_opts["_cam_id"] = self.cam_id
+                        io_opts["_roi_roles"] = [
+                            (z, self.rois[i].get("role", "normal") if i < len(self.rois) else "normal", pts)
+                            for i, (z, pts, _) in enumerate(polygons)
+                        ]
+                        for item in io_eng.infer_full(normalize_lighting(clean_frame), conf_thresh, io_opts):
+                            all_detections.append((io_eng, item, "IN/OUT", None))
+                else:
+                    for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf, polygons):
+                        all_detections.append((engine, item, "Full Frame", None))
+
+                frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0, "autos": 0, "e_rickshaws": 0, "scooties": 0}
+                drawn_boxes = []
+
+                for engine, item, zone_name, poly_pts in all_detections:
+                    x1, y1, x2, y2 = item.bbox
+                    x1, y1 = max(0, x1), max(0, y1)
+                    x2, y2 = min(w, x2), min(h, y2)
+
+                    if poly_pts is not None:
+                        cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+                        if cv2.pointPolygonTest(poly_pts, (cx, cy), False) < 0:
+                            continue
+
+                    drawn_boxes.append((x1, y1, x2, y2, item.color, item.ai_type, item.label, item.confidence))
+
+                    if item.ai_type == "count":
+                        lbl_up = item.label.upper()
+                        if lbl_up.startswith("PERSON"):
+                            frame_counts["people"] += 1
+                        elif lbl_up.startswith("CAR"):
+                            frame_counts["cars"] += 1
+                            frame_counts["vehicles"] += 1
+                        elif lbl_up.startswith("BIKE"):
+                            frame_counts["bikes"] += 1
+                            frame_counts["vehicles"] += 1
+                        elif lbl_up.startswith("BUS"):
+                            frame_counts["buses"] += 1
+                            frame_counts["vehicles"] += 1
+                        elif lbl_up.startswith("TRUCK"):
+                            frame_counts["trucks"] += 1
+                            frame_counts["vehicles"] += 1
+                        elif lbl_up.startswith("BICYCLE"):
+                            frame_counts["bicycles"] += 1
+                            frame_counts["vehicles"] += 1
+                        elif lbl_up.startswith("AUTO"):
+                            frame_counts["autos"] += 1
+                            frame_counts["vehicles"] += 1
+                        elif lbl_up.startswith("E-RICKSHAW"):
+                            frame_counts["e_rickshaws"] += 1
+                            frame_counts["vehicles"] += 1
+                        elif lbl_up.startswith("SCOOTY"):
+                            frame_counts["scooties"] += 1
+                            frame_counts["vehicles"] += 1
+
+                    if item.label and item.should_record:
+                        detail_crop, context_crop = engine.extract_captures(clean_frame, item)
+                        self.tracker.update(
+                            ai_type=item.ai_type,
+                            bbox=(x1, y1, x2, y2),
+                            label=item.label,
+                            conf=item.confidence,
+                            detail_crop=detail_crop,
+                            context_crop=context_crop,
+                            zone_name=zone_name,
+                            alert_level=item.alert_level,
+                            frame_ts=frame_ts,
+                        )
+
+                with self._ai_lock:
+                    self._latest_boxes = drawn_boxes
+                    self._latest_boxes_ts = time.time()
+                    self.live_counts = frame_counts
+
+                if "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
+                    self.in_out_counts = self.manager.registry.get("in_out").get_counts(self.cam_id)
+
+                for finalized in self.tracker.flush_completed():
+                    video_path = self.manager.record_detection(self.cam_id, self.name, finalized)
+                    clip_start = finalized["first_seen"] - 2.0
+                    clip_end = finalized["last_seen"] + 1.2
+                    self.clip_buffer.save_async(clip_start, clip_end, video_path)
+            except Exception as exc:
+                print(f"[WARN] [{self.name}] Async AI loop error: {exc}")
+            finally:
+                with self._ai_lock:
+                    self._ai_busy = False
+
+    def _loop(self):
+        """Smooth 25-30 FPS rendering & clip-recording loop (never blocked by AI inference)."""
+        last_seq = -1
+        while self.running:
+            frame, new_seq = self.reader.read_with_seq(last_seq)
+            if frame is None:
+                time.sleep(0.008)
+                continue
+            last_seq = new_seq
+
+            start_t = time.time()
+            h, w = frame.shape[:2]
+            conf_thresh = float(self.manager.cfg.get("confidence_threshold", 0.75))
+            world_conf = float(self.manager.cfg.get("world_confidence", 0.25))
+            polygons = compile_polygons(self.rois, w, h)
+
+            # Dispatch frame to async AI worker if idle
+            with self._ai_lock:
+                if not self._ai_busy:
+                    self._ai_pending = (frame.copy(), polygons, conf_thresh, world_conf, start_t)
+                    self._ai_event.set()
+                boxes = list(self._latest_boxes) if (time.time() - self._latest_boxes_ts) <= 0.75 else []
+                c = dict(self.live_counts)
+                ioc = dict(self.in_out_counts)
+
+            if polygons:
+                overlay = frame.copy()
+                for idx_r, (zone_name, poly_pts, color) in enumerate(polygons):
                     cv2.fillPoly(overlay, [poly_pts], color)
                     cv2.polylines(frame, [poly_pts], isClosed=True, color=color, thickness=2)
                     top_pt = poly_pts[np.argmin(poly_pts[:, 1])]
-                    idx_r = polygons.index((zone_name, poly_pts, color))
                     r_role = (self.rois[idx_r].get("role", "normal") if idx_r < len(self.rois) else "normal").upper()
                     disp_z = f"[{r_role}] {zone_name}" if r_role in ("IN", "OUT") else zone_name
                     cv2.putText(
@@ -139,92 +262,10 @@ class CameraWorker:
                     )
                 cv2.addWeighted(overlay, 0.14, frame, 0.86, 0, frame)
 
-                if run_ai_this_frame and "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
-                    io_eng = self.manager.registry.get("in_out")
-                    io_opts = dict(self.ai_options or {})
-                    io_opts["_cam_id"] = self.cam_id
-                    io_opts["_roi_roles"] = [
-                        (z, self.rois[i].get("role", "normal") if i < len(self.rois) else "normal", pts)
-                        for i, (z, pts, _) in enumerate(polygons)
-                    ]
-                    for item in io_eng.infer_full(normalize_lighting(clean_frame), conf_thresh, io_opts):
-                        all_detections.append((io_eng, item, "IN/OUT", None))
-            elif run_ai_this_frame:
-                for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf, polygons):
-                    all_detections.append((engine, item, "Full Frame", None))
-
-            frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0, "autos": 0, "e_rickshaws": 0, "scooties": 0}
-            drawn_this_frame = []
-
-            for engine, item, zone_name, poly_pts in all_detections:
-                x1, y1, x2, y2 = item.bbox
-                x1, y1 = max(0, x1), max(0, y1)
-                x2, y2 = min(w, x2), min(h, y2)
-
-                if poly_pts is not None:
-                    cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
-                    if cv2.pointPolygonTest(poly_pts, (cx, cy), False) < 0:
-                        continue
-
-                drawn_this_frame.append((x1, y1, x2, y2, item.color, item.ai_type, item.label, item.confidence))
-
-                if item.ai_type == "count":
-                    lbl_up = item.label.upper()
-                    if lbl_up.startswith("PERSON"):
-                        frame_counts["people"] += 1
-                    elif lbl_up.startswith("CAR"):
-                        frame_counts["cars"] += 1
-                        frame_counts["vehicles"] += 1
-                    elif lbl_up.startswith("BIKE"):
-                        frame_counts["bikes"] += 1
-                        frame_counts["vehicles"] += 1
-                    elif lbl_up.startswith("BUS"):
-                        frame_counts["buses"] += 1
-                        frame_counts["vehicles"] += 1
-                    elif lbl_up.startswith("TRUCK"):
-                        frame_counts["trucks"] += 1
-                        frame_counts["vehicles"] += 1
-                    elif lbl_up.startswith("BICYCLE"):
-                        frame_counts["bicycles"] += 1
-                        frame_counts["vehicles"] += 1
-                    elif lbl_up.startswith("AUTO"):
-                        frame_counts["autos"] += 1
-                        frame_counts["vehicles"] += 1
-                    elif lbl_up.startswith("E-RICKSHAW"):
-                        frame_counts["e_rickshaws"] += 1
-                        frame_counts["vehicles"] += 1
-                    elif lbl_up.startswith("SCOOTY"):
-                        frame_counts["scooties"] += 1
-                        frame_counts["vehicles"] += 1
-
-                if item.label and item.should_record:
-                    detail_crop, context_crop = engine.extract_captures(clean_frame, item)
-                    self.tracker.update(
-                        ai_type=item.ai_type,
-                        bbox=(x1, y1, x2, y2),
-                        label=item.label,
-                        conf=item.confidence,
-                        detail_crop=detail_crop,
-                        context_crop=context_crop,
-                        zone_name=zone_name,
-                        alert_level=item.alert_level,
-                        frame_ts=start_t,
-                    )
-
-            # Smooth box rendering: hold last boxes for up to 0.65s across stride frames
-            now_draw = time.time()
-            if run_ai_this_frame:
-                self._recent_draw_boxes = drawn_this_frame
-                self._recent_draw_ts = now_draw
-                if "count" in (self.ai_modules or []):
-                    self.live_counts = frame_counts
-            elif (now_draw - self._recent_draw_ts) <= 0.65:
-                drawn_this_frame = self._recent_draw_boxes
-
             font_scale = max(0.36, min(0.62, h / 1150.0))
             font_thick = 1 if h < 720 else 2
 
-            for x1, y1, x2, y2, color, ai_type, lbl_txt, conf_val in drawn_this_frame:
+            for x1, y1, x2, y2, color, ai_type, lbl_txt, conf_val in boxes:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
                 if lbl_txt:
                     label = f"[{ai_type.upper()}] {lbl_txt} ({conf_val:.0%})"
@@ -247,9 +288,6 @@ class CameraWorker:
                     )
 
             if "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
-                io_eng = self.manager.registry.get("in_out")
-                ioc = io_eng.get_counts(self.cam_id)
-                self.in_out_counts = ioc
                 has_io_rois = any((r.get("role") in ("in", "out")) for r in (self.rois or []))
                 if not has_io_rois:
                     cv2.line(frame, (0, h // 2), (w, h // 2), (0, 215, 255), 2)
@@ -264,14 +302,12 @@ class CameraWorker:
                 cv2.putText(frame, io_hud, (22, y_hud + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (0, 230, 120), 2)
 
             if "count" in (self.ai_modules or []):
-                c = self.live_counts
                 count_hud = (
-                    f"COUNT | People: {c['people']} | Vehicles: {c['vehicles']} "
-                    f"(Cars:{c['cars']} Bikes:{c['bikes']} Scooty:{c.get('scooties', 0)} "
-                    f"Auto:{c.get('autos', 0)} E-Rick:{c.get('e_rickshaws', 0)} Bus:{c['buses']} Truck:{c['trucks']})"
+                    f"COUNT | People:{c['people']} Vehicles:{c['vehicles']} "
+                    f"(Car:{c['cars']} Bike:{c['bikes']} Scooty:{c['scooties']} Auto:{c['autos']} E-Rick:{c['e_rickshaws']} Bus:{c['buses']} Truck:{c['trucks']})"
                 )
-                cv2.rectangle(frame, (14, 48), (min(w - 14, 24 + len(count_hud) * 12), 82), (16, 20, 28), -1)
-                cv2.putText(frame, count_hud, (22, 71), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 230, 160), 2)
+                cv2.rectangle(frame, (14, 48), (min(w - 14, 24 + len(count_hud) * 11), 82), (16, 20, 28), -1)
+                cv2.putText(frame, count_hud, (22, 71), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 230, 160), 2)
 
                 total_counted = c["people"] + c["vehicles"]
                 now_cnt = time.time()
@@ -289,18 +325,18 @@ class CameraWorker:
                         summary_parts.append(f"CAR={c['cars']}")
                     if c["bikes"] > 0:
                         summary_parts.append(f"BIKE={c['bikes']}")
+                    if c["scooties"] > 0:
+                        summary_parts.append(f"SCOOTY={c['scooties']}")
+                    if c["autos"] > 0:
+                        summary_parts.append(f"AUTO={c['autos']}")
+                    if c["e_rickshaws"] > 0:
+                        summary_parts.append(f"E-RICKSHAW={c['e_rickshaws']}")
                     if c["buses"] > 0:
                         summary_parts.append(f"BUS={c['buses']}")
                     if c["trucks"] > 0:
                         summary_parts.append(f"TRUCK={c['trucks']}")
                     if c["bicycles"] > 0:
                         summary_parts.append(f"BICYCLE={c['bicycles']}")
-                    if c.get("scooties", 0) > 0:
-                        summary_parts.append(f"SCOOTY={c['scooties']}")
-                    if c.get("autos", 0) > 0:
-                        summary_parts.append(f"AUTO={c['autos']}")
-                    if c.get("e_rickshaws", 0) > 0:
-                        summary_parts.append(f"E-RICKSHAW={c['e_rickshaws']}")
                     summary_lbl = ", ".join(summary_parts) or "COUNT=0"
                     annotated_snap = cv2.resize(frame, (960, 540))
                     cnt_event = {
@@ -325,23 +361,20 @@ class CameraWorker:
                 m.upper() for m in (self.ai_modules or [])
                 if not self.manager.registry.is_loaded(m) and not self.manager.registry.get_error(m)
             ]
-            ai_tag = "+".join(m.upper() for m in (self.ai_modules or [])) or "NONE"
-            hud_text = f"{self.name} | {fps:.1f} FPS | {roi_tag} | AI: {ai_tag}"
+            ai_tag = "+".join(m.upper() for m in (self.ai_modules or ["anpr"]))
+            if loading_ais:
+                ai_tag += f" (Loading {','.join(loading_ais)}...)"
             if failed_ais:
-                hud_text += f" (ERROR: {','.join(failed_ais)} - check logs)"
-            elif loading_ais:
-                hud_text += f" (Loading {','.join(loading_ais)}...)"
-            hud_scale = max(0.45, min(0.72, h / 950.0))
-            hud_thick = 1 if h < 600 else 2
+                ai_tag += f" [ERR:{','.join(failed_ais)}]"
+
             cv2.putText(
                 frame,
-                hud_text,
-                (14, max(24, int(34 * (h / 720.0)))),
+                f"{self.name} | {fps:.1f} FPS | {roi_tag} | AI: {ai_tag}",
+                (18, 36),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                hud_scale,
-                (0, 60, 255) if failed_ais else ((0, 215, 255) if loading_ais else (0, 255, 0)),
-                hud_thick,
-                cv2.LINE_AA,
+                0.70,
+                (0, 255, 0),
+                2,
             )
 
             out_view = cv2.resize(frame, (960, 540))
@@ -350,14 +383,9 @@ class CameraWorker:
             _, jpeg = cv2.imencode(".jpg", out_view, [int(cv2.IMWRITE_JPEG_QUALITY), 78])
             self.latest_jpeg = jpeg.tobytes()
 
-            for finalized in self.tracker.flush_completed():
-                video_path = self.manager.record_detection(self.cam_id, self.name, finalized)
-                lead = 3.5 if finalized.get("ai_type") == "behavior" else 2.0
-                clip_start = finalized["first_seen"] - lead
-                clip_end = finalized["last_seen"] + 1.5
-                self.clip_buffer.save_async(clip_start, clip_end, video_path)
-
     def stop(self):
         self.running = False
+        self._ai_event.set()
         self.reader.stop()
+        self.ai_thread.join(timeout=2.0)
         self.thread.join(timeout=3.0)

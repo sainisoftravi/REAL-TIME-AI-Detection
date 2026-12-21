@@ -124,6 +124,12 @@ class LatestFrameReader:
                 self.fps = fps if (fps and 1.0 <= fps <= 60.0) else 25.0
                 self.total_frames = max(0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
                 self.current_frame = 0
+                m_t = re.search(r"[?&]t=(\d+)s?", self.url)
+                if m_t and self.total_frames > 0:
+                    start_sec = int(m_t.group(1))
+                    start_frm = max(0, min(self.total_frames - 1, int(start_sec * self.fps)))
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, start_frm)
+                    self.current_frame = start_frm
         return cap, is_vod
 
     def set_paused(self, paused: bool):
