@@ -53,6 +53,9 @@ def _verify_wikipedia_person(candidate: str) -> str | None:
                     "born", "politician", "minister", "actor", "actress",
                     "cricketer", "player", "leader", "singer", "president",
                     "business", "indian", "american", "prime", "member",
+                    "journalist", "anchor", "youtuber", "author", "director",
+                    "producer", "entrepreneur", "ceo", "founder", "scientist",
+                    "professor", "comedian", "musician", "artist", "athlete",
                 )
             ):
                 return title
