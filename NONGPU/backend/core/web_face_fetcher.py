@@ -8,10 +8,11 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
+WIKI_UA = "VisionAI-Platform/1.0 (https://github.com/sainisoftravi/REAL-TIME-AI-Detection)"
 
 
-def _http_get_json(url: str, timeout: float = 8.0) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+def _http_get_json(url: str, timeout: float = 8.0, ua: str = USER_AGENT) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="ignore"))
 
@@ -69,7 +70,7 @@ def _fetch_wikimedia(name: str, limit: int = 14) -> list[str]:
             f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
             f"&gsrsearch={q}&gsrlimit=4&prop=pageimages&piprop=original|thumbnail&pithumbsize=900&format=json"
         )
-        wp = _http_get_json(wp_url)
+        wp = _http_get_json(wp_url, ua=WIKI_UA)
         for page in wp.get("query", {}).get("pages", {}).values():
             orig = page.get("original", {}).get("source")
             thumb = page.get("thumbnail", {}).get("source")
@@ -85,7 +86,7 @@ def _fetch_wikimedia(name: str, limit: int = 14) -> list[str]:
             f"https://commons.wikimedia.org/w/api.php?action=query&generator=search"
             f"&gsrnamespace=6&gsrsearch={q}&gsrlimit={limit}&prop=imageinfo&iiprop=url|mime&iiurlwidth=900&format=json"
         )
-        cm = _http_get_json(cm_url)
+        cm = _http_get_json(cm_url, ua=WIKI_UA)
         for page in cm.get("query", {}).get("pages", {}).values():
             for info in page.get("imageinfo", []):
                 mime = (info.get("mime") or "").lower()

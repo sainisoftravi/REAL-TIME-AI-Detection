@@ -12,6 +12,7 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
+WIKI_UA = "VisionAI-Platform/1.0 (https://github.com/sainisoftravi/REAL-TIME-AI-Detection)"
 
 STOP_WORDS = {
     "live", "news", "latest", "breaking", "speech", "interview", "video", "today",
@@ -45,7 +46,7 @@ def _verify_wikipedia_person(candidate: str) -> str | None:
             f"https://en.wikipedia.org/w/api.php?action=query&list=search"
             f"&srsearch={q}&srlimit=2&format=json"
         )
-        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        req = urllib.request.Request(url, headers={"User-Agent": WIKI_UA})
         with urllib.request.urlopen(req, timeout=5.0) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         hits = data.get("query", {}).get("search", [])
