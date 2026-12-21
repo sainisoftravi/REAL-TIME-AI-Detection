@@ -1,5 +1,6 @@
 import os
 import re
+import html as html_lib
 import json
 import uuid
 import urllib.request
@@ -97,16 +98,18 @@ def _bing_visual_search(jpeg_bytes: bytes) -> str | None:
     try:
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=8.0) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
+            raw_html = resp.read().decode("utf-8", errors="ignore")
+        decoded = html_lib.unescape(raw_html)
 
         # Extract candidate entity/page titles returned by Bing Visual Search
         candidates = []
-        candidates.extend(re.findall(r'"(?:title|name|bestGuess)"\s*:\s*"([^"]{4,60})"', html))
-        candidates.extend(re.findall(r'alt="([^"]{4,60})"', html))
+        candidates.extend(re.findall(r'"(?:title|name|bestGuess|displayName|entityName|caption|text)"\s*:\s*"([^"]{4,70})"', decoded))
+        candidates.extend(re.findall(r'aria-label="([^"]{4,70})"', decoded))
+        candidates.extend(re.findall(r'alt="([^"]{4,70})"', decoded))
 
         # Look for 2-3 capitalized words inside those titles and verify via Wikipedia
         seen = set()
-        for text in candidates[:25]:
+        for text in candidates[:40]:
             for m in re.findall(r"\b([A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18}){1,2})\b", text):
                 low = m.lower()
                 if low in seen:

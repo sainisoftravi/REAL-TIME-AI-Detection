@@ -28,13 +28,13 @@ class FaceRecognitionEngine(BaseAIEngine):
         self._unknown_lock = threading.Lock()
         self._unknown_cache: list[tuple[np.ndarray, float]] = []
         self._seeded_names: set[str] = set()
-        print("[FR] Loading InsightFace buffalo_sc on CPU...")
+        print("[FR] Loading InsightFace buffalo_l on GPU...")
         self.app = FaceAnalysis(
-            name=os.environ.get("FR_MODEL_NAME", "buffalo_sc"),
+            name=os.environ.get("FR_MODEL_NAME", "buffalo_l"),
             root=MODELS_DIR,
-            providers=["CPUExecutionProvider"],
+            providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
         )
-        self.app.prepare(ctx_id=-1, det_size=(640, 640), det_thresh=0.40)
+        self.app.prepare(ctx_id=0, det_size=(1280, 1280), det_thresh=0.38)
         self._load_gallery()
 
     def _load_gallery(self):
@@ -183,18 +183,20 @@ class FaceRecognitionEngine(BaseAIEngine):
         """Deduplicates unknown face embeddings and runs reverse image search in a background thread."""
         now = time.time()
         with self._unknown_lock:
-            self._unknown_cache = [(v, ts) for v, ts in self._unknown_cache if (now - ts) < 300.0]
+            self._unknown_cache = [(v, ts, ok_flag) for v, ts, ok_flag in self._unknown_cache if (now - ts) < (300.0 if ok_flag else 20.0)]
             if len(self._unknown_cache) > 80:
                 self._unknown_cache = self._unknown_cache[-40:]
-            for prev_emb, _ in self._unknown_cache:
+            for idx, (prev_emb, ts, ok_flag) in enumerate(self._unknown_cache):
                 if float(np.dot(emb, prev_emb)) >= 0.55:
                     return
-            self._unknown_cache.append((emb, now))
+            cache_idx = len(self._unknown_cache)
+            self._unknown_cache.append((emb, now, False))
 
         ih, iw = img.shape[:2]
         x1, y1, x2, y2 = bbox
         fw, fh = max(1, x2 - x1), max(1, y2 - y1)
-        pad_x, pad_y = int(fw * 0.45), int(fh * 0.45)
+        # Tight padding avoids accidentally including a neighboring person's face
+        pad_x, pad_y = int(fw * 0.15), int(fh * 0.20)
         cx1, cy1 = max(0, x1 - pad_x), max(0, y1 - pad_y)
         cx2, cy2 = min(iw, x2 + pad_x), min(ih, y2 + pad_y)
         crop = img[cy1:cy2, cx1:cx2]
@@ -210,6 +212,9 @@ class FaceRecognitionEngine(BaseAIEngine):
                 person_name = identify_face_bytes(crop_bytes)
                 if not person_name:
                     return
+                with self._unknown_lock:
+                    if cache_idx < len(self._unknown_cache):
+                        self._unknown_cache[cache_idx] = (emb, time.time(), True)
                 print(f"[FR-AUTO] Reverse search identified unknown face as: {person_name}")
                 try:
                     self.enroll_face(person_name, crop_bytes, require_single_face=False, min_face_px=36, min_det_score=0.45, dedup_sim=0.92)
