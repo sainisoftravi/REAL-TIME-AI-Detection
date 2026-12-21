@@ -74,7 +74,10 @@ def create_faces_router(manager):
             "governor", "ceo", "general", "politician", "celebrity", "celebrities",
             "singer", "bollywood", "hollywood", "footballer", "athlete", "scientist", "player",
         )
-        if len(clean_names) == 1 and any(cw in clean_names[0].lower() for cw in category_words):
+        if len(clean_names) == 1 and (
+            " " not in clean_names[0]
+            or any(cw in clean_names[0].lower() for cw in category_words)
+        ):
             expanded = resolve_category_people(clean_names[0], max_people=15)
             if expanded:
                 clean_names = expanded
