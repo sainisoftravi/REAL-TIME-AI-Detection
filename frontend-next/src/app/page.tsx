@@ -202,44 +202,46 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <div id={`cam-stage-${cam.id}`} className="aspect-video bg-slate-900 relative group">
-                    <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-contain" />
-                    <button
-                      onClick={() => toggleFullscreen(cam.id)}
-                      className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 shadow-sm transition"
-                      title="Full Screen (Esc to exit)"
-                    >
-                      <Fullscreen className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {pb?.is_vod && (
-                    <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center gap-2 text-xs">
+                  <div id={`cam-stage-${cam.id}`} className="flex flex-col bg-slate-950 [&:fullscreen]:h-screen [&:fullscreen]:w-screen">
+                    <div className="aspect-video bg-slate-900 relative flex-1 min-h-0 flex items-center justify-center">
+                      <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-contain" />
                       <button
-                        onClick={() => api.playbackAction(cam.id, pb.paused ? "play" : "pause")}
-                        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700"
+                        onClick={() => toggleFullscreen(cam.id)}
+                        className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 shadow-sm transition"
+                        title="Full Screen (Esc to exit)"
                       >
-                        {pb.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                        <Fullscreen className="w-4 h-4" />
                       </button>
-                      <button onClick={() => api.playbackAction(cam.id, "seek_rel", -10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={() => api.playbackAction(cam.id, "seek_rel", 10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
-                        <RotateCw className="w-3.5 h-3.5" />
-                      </button>
-                      <input
-                        type="range"
-                        min={0}
-                        max={Math.max(1, pb.duration)}
-                        value={pb.position}
-                        onChange={(e) => api.playbackAction(cam.id, "seek_abs", Number(e.target.value))}
-                        className="flex-1 accent-emerald-600"
-                      />
-                      <span className="font-mono text-[11px] text-slate-500">
-                        {fmtTime(pb.position)} / {fmtTime(pb.duration)}
-                      </span>
                     </div>
-                  )}
+
+                    {pb?.is_vod && (
+                      <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center gap-2 text-xs shrink-0">
+                        <button
+                          onClick={() => api.playbackAction(cam.id, pb.paused ? "play" : "pause")}
+                          className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700"
+                        >
+                          {pb.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                        </button>
+                        <button onClick={() => api.playbackAction(cam.id, "seek_rel", -10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => api.playbackAction(cam.id, "seek_rel", 10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+                          <RotateCw className="w-3.5 h-3.5" />
+                        </button>
+                        <input
+                          type="range"
+                          min={0}
+                          max={Math.max(1, pb.duration)}
+                          value={pb.position}
+                          onChange={(e) => api.playbackAction(cam.id, "seek_abs", Number(e.target.value))}
+                          className="flex-1 accent-emerald-600"
+                        />
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {fmtTime(pb.position)} / {fmtTime(pb.duration)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
                   {cam.ai_modules?.includes("count") && lc && (
                     <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-1">

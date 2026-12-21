@@ -1,18 +1,24 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Power, Crosshair, Maximize2, Minimize2, Fullscreen } from "lucide-react";
+import { Plus, Pencil, Trash2, Power, Crosshair, Maximize2, Minimize2, Fullscreen, Play, Pause, RotateCcw, RotateCw } from "lucide-react";
 import { api, getStreamUrl } from "@/lib/api";
-import type { CameraConfig } from "@/lib/types";
+import type { CameraConfig, PlaybackState } from "@/lib/types";
 import { AiConfigModal } from "@/components/cameras/AiConfigModal";
 import { RoiStudio } from "@/components/cameras/RoiStudio";
 import { useAuth } from "@/components/layout/AppShell";
 
+function fmtTime(sec: number) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
 export default function CamerasPage() {
-  const { user } = useAuth();
+  const { user, pollMs } = useAuth();
   const canEdit = user?.role !== "viewer";
   const [cameras, setCameras] = useState<CameraConfig[]>([]);
   const [activeWorkers, setActiveWorkers] = useState<Set<string>>(new Set());
+  const [playback, setPlayback] = useState<Record<string, PlaybackState>>({});
   const [showAdd, setShowAdd] = useState(false);
   const [editingCam, setEditingCam] = useState<CameraConfig | null>(null);
   const [roiCam, setRoiCam] = useState<CameraConfig | null>(null);
@@ -32,6 +38,7 @@ export default function CamerasPage() {
     const st = await api.getState();
     setCameras(st.config.cameras || []);
     setActiveWorkers(new Set(st.active_workers || []));
+    setPlayback(st.playback || {});
     if (roiCam) {
       const updated = (st.config.cameras || []).find((c) => c.id === roiCam.id) || null;
       setRoiCam(updated);
@@ -40,7 +47,10 @@ export default function CamerasPage() {
 
   useEffect(() => {
     load();
-  }, []);
+    if (!pollMs) return;
+    const id = setInterval(load, pollMs);
+    return () => clearInterval(id);
+  }, [pollMs]);
 
   const handleToggle = async (id: string) => {
     await api.toggleCamera(id);
@@ -77,31 +87,62 @@ export default function CamerasPage() {
         {(focusedCamId ? cameras.filter((c) => c.id === focusedCamId) : cameras).map((cam) => {
           const online = activeWorkers.has(cam.id);
           const isMax = focusedCamId === cam.id;
+          const pb = playback[cam.id];
           return (
             <div key={cam.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
-              <div id={`cam-preview-${cam.id}`} className="aspect-video bg-slate-900 relative">
-                <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-contain" />
-                <span
-                  className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                    online ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-200"
-                  }`}
-                >
-                  {online ? "LIVE" : "PAUSED"}
-                </span>
-                <button
-                  onClick={() => setFocusedCamId(isMax ? null : cam.id)}
-                  className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-800 border border-slate-200 shadow-sm"
-                  title={isMax ? "Minimize Video" : "Maximize Video"}
-                >
-                  {isMax ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                </button>
-                <button
-                  onClick={() => toggleFullscreen(cam.id)}
-                  className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 shadow-sm transition"
-                  title="Full Screen (Esc to exit)"
-                >
-                  <Fullscreen className="w-4 h-4" />
-                </button>
+              <div id={`cam-preview-${cam.id}`} className="flex flex-col bg-slate-950 [&:fullscreen]:h-screen [&:fullscreen]:w-screen">
+                <div className="aspect-video bg-slate-900 relative flex-1 min-h-0 flex items-center justify-center">
+                  <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-contain" />
+                  <span
+                    className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                      online ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-200"
+                    }`}
+                  >
+                    {online ? "LIVE" : "PAUSED"}
+                  </span>
+                  <button
+                    onClick={() => setFocusedCamId(isMax ? null : cam.id)}
+                    className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-800 border border-slate-200 shadow-sm"
+                    title={isMax ? "Minimize Video" : "Maximize Video"}
+                  >
+                    {isMax ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                  </button>
+                  <button
+                    onClick={() => toggleFullscreen(cam.id)}
+                    className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 shadow-sm transition"
+                    title="Full Screen (Esc to exit)"
+                  >
+                    <Fullscreen className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {pb?.is_vod && (
+                  <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center gap-2 text-xs shrink-0">
+                    <button
+                      onClick={() => api.playbackAction(cam.id, pb.paused ? "play" : "pause")}
+                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700"
+                    >
+                      {pb.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    </button>
+                    <button onClick={() => api.playbackAction(cam.id, "seek_rel", -10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                    <button onClick={() => api.playbackAction(cam.id, "seek_rel", 10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+                      <RotateCw className="w-3.5 h-3.5" />
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(1, pb.duration)}
+                      value={pb.position}
+                      onChange={(e) => api.playbackAction(cam.id, "seek_abs", Number(e.target.value))}
+                      className="flex-1 accent-emerald-600"
+                    />
+                    <span className="font-mono text-[11px] text-slate-500">
+                      {fmtTime(pb.position)} / {fmtTime(pb.duration)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
