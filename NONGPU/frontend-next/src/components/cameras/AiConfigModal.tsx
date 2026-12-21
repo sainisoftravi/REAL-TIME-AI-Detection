@@ -56,9 +56,10 @@ export function AiConfigModal({ editing, onClose, onSaved }: Props) {
     if (!file) return;
     setUploading(true);
     try {
-      const res = await api.uploadVideo(file);
-      setRtspUrl(res.video_url);
-      if (!name.trim()) setName(file.name.replace(/\.[^/.]+$/, ""));
+      const res = await api.uploadVideo(file, name.trim(), aiModules, opts as Record<string, unknown>);
+      setRtspUrl(res.camera.rtsp_url);
+      onSaved();
+      onClose();
     } catch (ex: unknown) {
       setErr(ex instanceof Error ? ex.message : "Upload failed");
     } finally {

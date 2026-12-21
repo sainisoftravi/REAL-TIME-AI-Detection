@@ -130,7 +130,7 @@ export default function CamerasPage() {
                     </button>
                     <button
                       onClick={async () => {
-                        await api.playbackAction(cam.id, "seek_rel", -10);
+                        await api.playbackAction(cam.id, "step", -10);
                         load();
                       }}
                       className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600"
@@ -139,7 +139,7 @@ export default function CamerasPage() {
                     </button>
                     <button
                       onClick={async () => {
-                        await api.playbackAction(cam.id, "seek_rel", 10);
+                        await api.playbackAction(cam.id, "step", 10);
                         load();
                       }}
                       className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600"
@@ -158,7 +158,7 @@ export default function CamerasPage() {
                       }}
                       onMouseUp={async (e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        await api.playbackAction(cam.id, "seek_abs", val);
+                        await api.playbackAction(cam.id, "seek", val);
                         await load();
                         setScrubPos((prev) => {
                           const next = { ...prev };
@@ -168,7 +168,7 @@ export default function CamerasPage() {
                       }}
                       onTouchEnd={async (e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        await api.playbackAction(cam.id, "seek_abs", val);
+                        await api.playbackAction(cam.id, "seek", val);
                         await load();
                         setScrubPos((prev) => {
                           const next = { ...prev };

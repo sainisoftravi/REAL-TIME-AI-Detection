@@ -81,10 +81,13 @@ export const api = {
     }),
   toggleCamera: (id: string) => req<{ status: string; enabled: boolean }>(`/api/cameras/${id}/toggle`, { method: "POST" }),
   deleteCamera: (id: string) => req<{ status: string }>(`/api/cameras/${id}`, { method: "DELETE" }),
-  uploadVideo: (file: File) => {
+  uploadVideo: (file: File, name = "", aiModules: string[] = ["anpr"], aiOptions: Record<string, unknown> = {}) => {
     const fd = new FormData();
+    fd.append("name", name);
+    fd.append("ai_modules", JSON.stringify(aiModules));
+    fd.append("ai_options", JSON.stringify(aiOptions));
     fd.append("file", file);
-    return req<{ status: string; video_url: string; filename: string }>("/api/videos/upload", {
+    return req<{ status: string; camera: CameraConfig }>("/api/cameras/upload_video", {
       method: "POST",
       body: fd,
     });
@@ -104,7 +107,7 @@ export const api = {
       body: JSON.stringify({ action, value }),
     }),
   resetInOut: (camId: string) =>
-    req<{ status: string }>(`/api/cameras/${camId}/in_out/reset`, { method: "POST" }),
+    req<{ status: string }>(`/api/cameras/${camId}/reset_in_out`, { method: "POST" }),
 
   // Events / Detections
   listEvents: (params: Record<string, string | number>) => {
