@@ -100,6 +100,7 @@ class LatestFrameReader:
         self.total_frames = 0
         self.current_frame = 0
         self._seek_frame: int | None = None
+        self.frame_seq = 0
 
         self.thread = threading.Thread(target=self._update, daemon=True)
         self.thread.start()
@@ -182,6 +183,7 @@ class LatestFrameReader:
                     if ret_s:
                         with self.lock:
                             self.frame = frame_s
+                            self.frame_seq += 1
                         with self.ctrl_lock:
                             self.current_frame = seek_target
                     continue
@@ -195,6 +197,7 @@ class LatestFrameReader:
                 if ret:
                     with self.lock:
                         self.frame = frame
+                        self.frame_seq += 1
                     if is_vod:
                         with self.ctrl_lock:
                             self.current_frame = int(cap.get(cv2.CAP_PROP_POS_FRAMES) or (self.current_frame + 1))
@@ -208,6 +211,7 @@ class LatestFrameReader:
                         if ret2:
                             with self.lock:
                                 self.frame = frame2
+                                self.frame_seq += 1
                             with self.ctrl_lock:
                                 self.current_frame = 0
                             continue
@@ -222,6 +226,12 @@ class LatestFrameReader:
     def read(self):
         with self.lock:
             return self.frame.copy() if self.frame is not None else None
+
+    def read_with_seq(self, last_seq: int):
+        with self.lock:
+            if self.frame is None or self.frame_seq == last_seq:
+                return None, last_seq
+            return self.frame.copy(), self.frame_seq
 
     def stop(self):
         self.running = False

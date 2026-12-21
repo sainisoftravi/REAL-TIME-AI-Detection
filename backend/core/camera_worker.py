@@ -85,14 +85,20 @@ class CameraWorker:
         return results
 
     def _loop(self):
+        last_seq = -1
+        frame_idx = 0
+        ai_stride = 1
         while self.running:
-            frame = self.reader.read()
+            frame, new_seq = self.reader.read_with_seq(last_seq)
             if frame is None:
-                time.sleep(0.03)
+                time.sleep(0.008)
                 continue
+            last_seq = new_seq
+            frame_idx += 1
+            run_ai = (frame_idx % ai_stride) == 0
 
             start_t = time.time()
-            clean_frame = frame.copy()
+            clean_frame = frame if not run_ai else frame.copy()
             h, w = frame.shape[:2]
             conf_thresh = float(self.manager.cfg.get("confidence_threshold", 0.75))
             world_conf = float(self.manager.cfg.get("world_confidence", 0.25))
@@ -100,21 +106,23 @@ class CameraWorker:
 
             all_detections = []  # (engine, item, zone_name, poly_pts)
 
+            ai_t0 = time.time()
             if polygons:
                 overlay = frame.copy()
                 for zone_name, poly_pts, color in polygons:
-                    mask = np.zeros((h, w), dtype=np.uint8)
-                    cv2.fillPoly(mask, [poly_pts], 255)
-                    masked = cv2.bitwise_and(clean_frame, clean_frame, mask=mask)
+                    if run_ai:
+                        mask = np.zeros((h, w), dtype=np.uint8)
+                        cv2.fillPoly(mask, [poly_pts], 255)
+                        masked = cv2.bitwise_and(clean_frame, clean_frame, mask=mask)
 
-                    rx, ry, rw, rh = cv2.boundingRect(poly_pts)
-                    pad = 16
-                    rx1, ry1 = max(0, rx - pad), max(0, ry - pad)
-                    rx2, ry2 = min(w, rx + rw + pad), min(h, ry + rh + pad)
-                    roi_crop = masked[ry1:ry2, rx1:rx2]
+                        rx, ry, rw, rh = cv2.boundingRect(poly_pts)
+                        pad = 16
+                        rx1, ry1 = max(0, rx - pad), max(0, ry - pad)
+                        rx2, ry2 = min(w, rx + rw + pad), min(h, ry + rh + pad)
+                        roi_crop = masked[ry1:ry2, rx1:rx2]
 
-                    for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf, polygons, skip_types={"in_out"}):
-                        all_detections.append((engine, item, zone_name, poly_pts))
+                        for engine, item in self._run_engines(roi_crop, (rx1, ry1), True, conf_thresh, world_conf, polygons, skip_types={"in_out"}):
+                            all_detections.append((engine, item, zone_name, poly_pts))
 
                     cv2.fillPoly(overlay, [poly_pts], color)
                     cv2.polylines(frame, [poly_pts], isClosed=True, color=color, thickness=2)
@@ -133,7 +141,7 @@ class CameraWorker:
                     )
                 cv2.addWeighted(overlay, 0.14, frame, 0.86, 0, frame)
 
-                if "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
+                if run_ai and "in_out" in (self.ai_modules or []) and self.manager.registry.is_loaded("in_out"):
                     io_eng = self.manager.registry.get("in_out")
                     io_opts = dict(self.ai_options or {})
                     io_opts["_cam_id"] = self.cam_id
@@ -143,9 +151,18 @@ class CameraWorker:
                     ]
                     for item in io_eng.infer_full(normalize_lighting(clean_frame), conf_thresh, io_opts):
                         all_detections.append((io_eng, item, "IN/OUT", None))
-            else:
+            elif run_ai:
                 for engine, item in self._run_engines(clean_frame, (0, 0), False, conf_thresh, world_conf, polygons):
                     all_detections.append((engine, item, "Full Frame", None))
+
+            if run_ai:
+                ai_ms = (time.time() - ai_t0) * 1000.0
+                if ai_ms <= 30.0:
+                    ai_stride = 1
+                elif ai_ms <= 75.0:
+                    ai_stride = 2
+                else:
+                    ai_stride = 3
 
             frame_counts = {"people": 0, "vehicles": 0, "cars": 0, "bikes": 0, "buses": 0, "trucks": 0, "bicycles": 0, "autos": 0, "e_rickshaws": 0, "scooties": 0}
             drawn_this_frame = []
@@ -205,14 +222,15 @@ class CameraWorker:
                         frame_ts=start_t,
                     )
 
-            self.live_counts = frame_counts
+            if run_ai:
+                self.live_counts = frame_counts
 
-            # Smooth box rendering: hold last boxes for up to 0.35s to prevent frame-to-frame flicker
+            # Smooth box rendering: hold last boxes for up to 0.45s to prevent frame-to-frame flicker
             now_draw = time.time()
             if drawn_this_frame:
                 self._recent_draw_boxes = drawn_this_frame
                 self._recent_draw_ts = now_draw
-            elif (now_draw - self._recent_draw_ts) <= 0.35:
+            elif (now_draw - self._recent_draw_ts) <= 0.45:
                 drawn_this_frame = self._recent_draw_boxes
 
             font_scale = max(0.36, min(0.62, h / 1150.0))
