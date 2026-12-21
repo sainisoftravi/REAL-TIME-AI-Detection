@@ -162,6 +162,13 @@ CATEGORY_PACKS: dict[str, list[str]] = {
         "Sundar Pichai", "Satya Nadella", "Elon Musk", "Tim Cook",
         "Mark Zuckerberg", "Jensen Huang", "Sam Altman", "Jeff Bezos",
     ],
+    "celebrities": [
+        "Shah Rukh Khan", "Amitabh Bachchan", "Salman Khan", "Akshay Kumar",
+        "Deepika Padukone", "Priyanka Chopra", "Aamir Khan", "Ranbir Kapoor",
+        "Alia Bhatt", "Tom Cruise", "Leonardo DiCaprio", "Dwayne Johnson",
+        "Taylor Swift", "Cristiano Ronaldo", "Lionel Messi", "Keanu Reeves",
+        "Robert Downey Jr.", "Scarlett Johansson", "Brad Pitt", "Angelina Jolie",
+    ],
 }
 
 
@@ -190,19 +197,47 @@ def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
         for p in CATEGORY_PACKS["tech_ceos"]:
             if p not in people:
                 people.append(p)
+    if any(k in q for k in ("celebrity", "celebrities", "star", "actor", "actress", "bollywood", "hollywood", "singer", "hero")):
+        for p in CATEGORY_PACKS["celebrities"]:
+            if p not in people:
+                people.append(p)
 
-    # Dynamic Wikipedia links fallback for ANY custom category/role (e.g. "governors", "actors", "generals")
+    # Fast single-batch Wikipedia biography search for ANY topic/role worldwide
+    if len(people) < max_people:
+        try:
+            enc = urllib.parse.quote_plus(query.strip())
+            wp_url = (
+                f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
+                f"&gsrsearch={enc}&gsrlimit=25&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&format=json"
+            )
+            data = _http_get_json(wp_url, ua=WIKI_UA)
+            bio_markers = (
+                "born", "actor", "actress", "singer", "politician", "minister",
+                "president", "player", "cricketer", "footballer", "athlete",
+                "director", "musician", "artist", "celebrity", "writer", "ceo", "scientist",
+            )
+            for page in data.get("query", {}).get("pages", {}).values():
+                if len(people) >= max_people:
+                    break
+                t = str(page.get("title") or "").strip()
+                ext = str(page.get("extract") or "").lower()
+                if any(b in ext for b in bio_markers) and 2 <= len(t.split()) <= 4 and t not in people:
+                    people.append(t)
+        except Exception as exc:
+            print(f"[WEB-FR] Category Wikipedia batch lookup skipped: {exc}", flush=True)
+
+    # Secondary Wikipedia List-of-links fallback if still under max_people
     if len(people) < max_people:
         from backend.core.reverse_face_lookup import _verify_wikipedia_person
 
-        for search_q in (f"List of current {query.strip()}", f"List of {query.strip()}", query.strip()):
+        for search_q in (f"List of current {query.strip()}", f"List of {query.strip()}"):
             if len(people) >= max_people:
                 break
             try:
                 enc = urllib.parse.quote_plus(search_q)
                 wp_url = (
                     f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
-                    f"&gsrsearch={enc}&gsrlimit=2&prop=links&pllimit=80&plnamespace=0&format=json"
+                    f"&gsrsearch={enc}&gsrlimit=1&prop=links&pllimit=60&plnamespace=0&format=json"
                 )
                 data = _http_get_json(wp_url, ua=WIKI_UA)
                 for page in data.get("query", {}).get("pages", {}).values():

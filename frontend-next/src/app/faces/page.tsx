@@ -9,6 +9,7 @@ const CATEGORY_PRESETS = [
   { label: "Indian Ministers", query: "indian minister" },
   { label: "Chief Ministers", query: "chief minister" },
   { label: "World Presidents & PMs", query: "world president prime minister" },
+  { label: "Global Celebrities", query: "celebrity" },
   { label: "Indian Cricketers", query: "indian cricketer" },
   { label: "Tech CEOs", query: "tech ceo" },
 ];
