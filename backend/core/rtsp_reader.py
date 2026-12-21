@@ -5,7 +5,7 @@ import time
 import threading
 import cv2
 
-from backend.config import VIDEOS_DIR
+from backend.config import DATA_DIR, VIDEOS_DIR
 
 
 def resolve_video_source(url: str) -> tuple[str, bool]:
@@ -30,12 +30,15 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
         try:
             import yt_dlp
 
+            cookies_path = os.environ.get("YOUTUBE_COOKIES_FILE", os.path.join(DATA_DIR, "youtube_cookies.txt"))
             probe_opts = {
                 "quiet": True,
                 "no_warnings": True,
                 "noplaylist": True,
                 "nocheckcertificate": True,
             }
+            if os.path.exists(cookies_path) and os.path.getsize(cookies_path) > 0:
+                probe_opts["cookiefile"] = cookies_path
             with yt_dlp.YoutubeDL(probe_opts) as ydl:
                 info = ydl.extract_info(src, download=False)
                 if "entries" in info and info["entries"]:
@@ -73,6 +76,8 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
                         "noplaylist": True,
                         "nocheckcertificate": True,
                     }
+                    if os.path.exists(cookies_path) and os.path.getsize(cookies_path) > 0:
+                        dl_opts["cookiefile"] = cookies_path
                     with yt_dlp.YoutubeDL(dl_opts) as ydl_dl:
                         ydl_dl.download([src])
 
