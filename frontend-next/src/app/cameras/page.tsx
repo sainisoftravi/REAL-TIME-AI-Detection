@@ -23,6 +23,7 @@ export default function CamerasPage() {
   const [editingCam, setEditingCam] = useState<CameraConfig | null>(null);
   const [roiCam, setRoiCam] = useState<CameraConfig | null>(null);
   const [focusedCamId, setFocusedCamId] = useState<string | null>(null);
+  const [scrubPos, setScrubPos] = useState<Record<string, number>>({});
 
   const toggleFullscreen = (camId: string) => {
     const el = document.getElementById(`cam-preview-${camId}`);
@@ -119,27 +120,66 @@ export default function CamerasPage() {
                 {pb?.is_vod && (
                   <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center gap-2 text-xs shrink-0">
                     <button
-                      onClick={() => api.playbackAction(cam.id, pb.paused ? "play" : "pause")}
+                      onClick={async () => {
+                        await api.playbackAction(cam.id, pb.paused ? "play" : "pause");
+                        load();
+                      }}
                       className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700"
                     >
                       {pb.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
                     </button>
-                    <button onClick={() => api.playbackAction(cam.id, "seek_rel", -10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+                    <button
+                      onClick={async () => {
+                        await api.playbackAction(cam.id, "seek_rel", -10);
+                        load();
+                      }}
+                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600"
+                    >
                       <RotateCcw className="w-3.5 h-3.5" />
                     </button>
-                    <button onClick={() => api.playbackAction(cam.id, "seek_rel", 10)} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+                    <button
+                      onClick={async () => {
+                        await api.playbackAction(cam.id, "seek_rel", 10);
+                        load();
+                      }}
+                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600"
+                    >
                       <RotateCw className="w-3.5 h-3.5" />
                     </button>
                     <input
                       type="range"
                       min={0}
                       max={Math.max(1, pb.duration)}
-                      value={pb.position}
-                      onChange={(e) => api.playbackAction(cam.id, "seek_abs", Number(e.target.value))}
-                      className="flex-1 accent-emerald-600"
+                      step={0.5}
+                      value={scrubPos[cam.id] !== undefined ? scrubPos[cam.id] : pb.position}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setScrubPos((prev) => ({ ...prev, [cam.id]: val }));
+                      }}
+                      onMouseUp={async (e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        await api.playbackAction(cam.id, "seek_abs", val);
+                        await load();
+                        setScrubPos((prev) => {
+                          const next = { ...prev };
+                          delete next[cam.id];
+                          return next;
+                        });
+                      }}
+                      onTouchEnd={async (e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        await api.playbackAction(cam.id, "seek_abs", val);
+                        await load();
+                        setScrubPos((prev) => {
+                          const next = { ...prev };
+                          delete next[cam.id];
+                          return next;
+                        });
+                      }}
+                      className="flex-1 accent-emerald-600 cursor-pointer"
                     />
                     <span className="font-mono text-[11px] text-slate-500">
-                      {fmtTime(pb.position)} / {fmtTime(pb.duration)}
+                      {fmtTime(scrubPos[cam.id] !== undefined ? scrubPos[cam.id] : pb.position)} / {fmtTime(pb.duration)}
                     </span>
                   </div>
                 )}
