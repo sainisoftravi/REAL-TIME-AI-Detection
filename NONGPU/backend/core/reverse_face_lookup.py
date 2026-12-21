@@ -2,6 +2,7 @@ import os
 import re
 import html as html_lib
 import json
+import base64
 import uuid
 import urllib.request
 import urllib.parse
@@ -18,6 +19,7 @@ STOP_WORDS = {
     "podcast", "debate", "show", "episode", "part", "new", "viral", "trending",
     "youtube", "facebook", "instagram", "twitter", "wikipedia", "getty", "images",
     "photo", "photos", "portrait", "wallpaper", "stock", "alamy", "shutterstock",
+    "parliament", "lok", "sabha", "rajya", "budget", "session", "minister",
 }
 
 
@@ -45,11 +47,15 @@ def _verify_wikipedia_person(candidate: str) -> str | None:
         if hits:
             title = hits[0].get("title", "").strip()
             snippet = re.sub(r"<[^>]+>", "", hits[0].get("snippet", "")).lower()
-            # Ensure it looks like a person/biography match and shares words with candidate
             c_lower = clean.lower()
             t_lower = title.lower()
             if any(w in t_lower for w in c_lower.split()) and any(
-                k in snippet for k in ("born", "politician", "minister", "actor", "actress", "cricketer", "player", "leader", "singer", "president", "business", "indian", "american")
+                k in snippet
+                for k in (
+                    "born", "politician", "minister", "actor", "actress",
+                    "cricketer", "player", "leader", "singer", "president",
+                    "business", "indian", "american", "prime", "member",
+                )
             ):
                 return title
     except Exception:
@@ -58,14 +64,16 @@ def _verify_wikipedia_person(candidate: str) -> str | None:
 
 
 def extract_names_from_title(title: str) -> list[str]:
-    """Extracts likely public-figure names from a YouTube video title."""
+    """Extracts likely public-figure names from YouTube title/tags/description (handles Title Case & ALL CAPS)."""
     if not title:
         return []
-    # Match 2-3 consecutive capitalized words (e.g. "Narendra Modi", "Amit Shah")
-    raw_matches = re.findall(r"\b([A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18}){1,2})\b", title)
+    # Match 2-3 capitalized OR all-caps words (e.g. "Narendra Modi", "NARENDRA MODI", "PM Modi")
+    raw_matches = re.findall(r"\b([A-Z][A-Za-z]{1,18}(?:\s+[A-Z][A-Za-z]{1,18}){1,2})\b", title)
+    # Also normalize ALL CAPS chunks to Title Case for matching
     found = []
     seen = set()
-    for cand in raw_matches:
+    for raw in raw_matches:
+        cand = raw.title() if raw.isupper() else raw
         words = cand.split()
         if any(w.lower() in STOP_WORDS for w in words):
             continue
@@ -73,19 +81,21 @@ def extract_names_from_title(title: str) -> list[str]:
         if verified and verified.lower() not in seen:
             seen.add(verified.lower())
             found.append(verified)
-        if len(found) >= 5:
+        if len(found) >= 6:
             break
     return found
 
 
 def _bing_visual_search(jpeg_bytes: bytes) -> str | None:
-    """Uploads a cropped face JPEG to Bing Visual Search and extracts a verified person name."""
+    """Uploads a base64-encoded face crop via Bing Visual Search imageBin form and extracts verified person name."""
+    b64_img = base64.b64encode(jpeg_bytes).decode("ascii")
     boundary = f"----WebKitFormBoundary{uuid.uuid4().hex[:16]}"
     body = (
         f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="image"; filename="face.jpg"\r\n'
-        f"Content-Type: image/jpeg\r\n\r\n"
-    ).encode("utf-8") + jpeg_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+        f'Content-Disposition: form-data; name="imageBin"\r\n\r\n'
+        f"{b64_img}\r\n"
+        f"--{boundary}--\r\n"
+    ).encode("utf-8")
 
     url = "https://www.bing.com/images/search?view=detailv2&iss=sbiupload&FORM=SBIHMP"
     headers = {
@@ -97,19 +107,17 @@ def _bing_visual_search(jpeg_bytes: bytes) -> str | None:
     }
     try:
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=8.0) as resp:
+        with urllib.request.urlopen(req, timeout=10.0) as resp:
             raw_html = resp.read().decode("utf-8", errors="ignore")
         decoded = html_lib.unescape(raw_html)
 
-        # Extract candidate entity/page titles returned by Bing Visual Search
         candidates = []
-        candidates.extend(re.findall(r'"(?:title|name|bestGuess|displayName|entityName|caption|text)"\s*:\s*"([^"]{4,70})"', decoded))
-        candidates.extend(re.findall(r'aria-label="([^"]{4,70})"', decoded))
-        candidates.extend(re.findall(r'alt="([^"]{4,70})"', decoded))
+        candidates.extend(re.findall(r'"(?:title|name|bestGuess|displayName|entityName|caption|text)"\s*:\s*"([^"]{4,75})"', decoded))
+        candidates.extend(re.findall(r'aria-label="([^"]{4,75})"', decoded))
+        candidates.extend(re.findall(r'alt="([^"]{4,75})"', decoded))
 
-        # Look for 2-3 capitalized words inside those titles and verify via Wikipedia
         seen = set()
-        for text in candidates[:40]:
+        for text in candidates[:50]:
             for m in re.findall(r"\b([A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18}){1,2})\b", text):
                 low = m.lower()
                 if low in seen:
@@ -118,17 +126,9 @@ def _bing_visual_search(jpeg_bytes: bytes) -> str | None:
                 verified = _verify_wikipedia_person(m)
                 if verified:
                     return verified
+        print(f"[WEB-FR] Bing visual search returned {len(candidates)} candidate strings, no verified person match.")
     except Exception as exc:
         print(f"[WEB-FR] Bing visual search skipped: {exc}")
-    return None
-
-
-def _serpapi_google_lens_search(jpeg_bytes: bytes) -> str | None:
-    """Optional SerpAPI Google Lens lookup if SERPAPI_KEY is configured and a public image host is used."""
-    api_key = os.environ.get("SERPAPI_KEY", "").strip()
-    if not api_key:
-        return None
-    # SerpAPI Google Lens requires a public URL; if not available, fall through to Bing multipart upload.
     return None
 
 
@@ -136,7 +136,4 @@ def identify_face_bytes(jpeg_bytes: bytes) -> str | None:
     """Attempts to identify an unknown face crop via reverse image search."""
     if not jpeg_bytes:
         return None
-    res = _serpapi_google_lens_search(jpeg_bytes)
-    if res:
-        return res
     return _bing_visual_search(jpeg_bytes)

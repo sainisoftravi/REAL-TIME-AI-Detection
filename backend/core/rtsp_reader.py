@@ -43,12 +43,15 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
 
                 is_live = bool(info.get("is_live", False))
                 vid_title = str(info.get("title") or "")
+                vid_tags = " ".join(str(t) for t in (info.get("tags") or [])[:15])
+                vid_desc = str(info.get("description") or "")[:400]
+                meta_text = f"{vid_title}\n{vid_tags}\n{vid_desc}".strip()
                 vid_id = re.sub(r"[^A-Za-z0-9_-]", "", str(info.get("id") or "webvid"))
                 title_sidecar = os.path.join(VIDEOS_DIR, f"yt_{vid_id}.title.txt")
-                if vid_title and not os.path.exists(title_sidecar):
+                if meta_text and not os.path.exists(title_sidecar):
                     try:
                         with open(title_sidecar, "w", encoding="utf-8") as tf:
-                            tf.write(vid_title)
+                            tf.write(meta_text)
                     except OSError:
                         pass
 
