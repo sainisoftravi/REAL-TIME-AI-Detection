@@ -55,7 +55,7 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
 
                     print(f"[VIDEO] Downloading YouTube video '{info.get('title', vid_id)}' for AI playback...")
                     dl_opts = {
-                        "format": "bv*[height<=720][ext=mp4]/b[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/bv*/b",
+                        "format": "bv*[height<=720][fps<=30][ext=mp4]/b[height<=720][fps<=30][ext=mp4]/bv*[height<=720][ext=mp4]/b[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/bv*/b",
                         "outtmpl": os.path.join(VIDEOS_DIR, f"yt_{vid_id}.%(ext)s"),
                         "quiet": True,
                         "no_warnings": True,
@@ -101,6 +101,8 @@ class LatestFrameReader:
         self.current_frame = 0
         self._seek_frame: int | None = None
         self.frame_seq = 0
+        self._vod_consumed = threading.Event()
+        self._vod_consumed.set()
 
         self.thread = threading.Thread(target=self._update, daemon=True)
         self.thread.start()
@@ -192,6 +194,10 @@ class LatestFrameReader:
                     time.sleep(0.05)
                     continue
 
+                if is_vod:
+                    # Wait briefly for CameraWorker to consume the previous VOD frame so no frames are skipped
+                    self._vod_consumed.wait(timeout=0.25)
+
                 t0 = time.time()
                 ret, frame = cap.read()
                 if ret:
@@ -199,9 +205,10 @@ class LatestFrameReader:
                         self.frame = frame
                         self.frame_seq += 1
                     if is_vod:
+                        self._vod_consumed.clear()
                         with self.ctrl_lock:
                             self.current_frame = int(cap.get(cv2.CAP_PROP_POS_FRAMES) or (self.current_frame + 1))
-                        delay = max(0.0, (1.0 / max(1.0, self.fps)) - (time.time() - t0))
+                        delay = max(0.0, (1.0 / min(30.0, max(1.0, self.fps))) - (time.time() - t0))
                         if delay > 0:
                             time.sleep(delay)
                 else:
@@ -231,7 +238,11 @@ class LatestFrameReader:
         with self.lock:
             if self.frame is None or self.frame_seq == last_seq:
                 return None, last_seq
-            return self.frame.copy(), self.frame_seq
+            out = self.frame.copy()
+            seq = self.frame_seq
+        if self.is_vod:
+            self._vod_consumed.set()
+        return out, seq
 
     def stop(self):
         self.running = False
