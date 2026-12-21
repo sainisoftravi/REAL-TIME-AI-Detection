@@ -19,7 +19,7 @@ STOP_WORDS = {
     "podcast", "debate", "show", "episode", "part", "new", "viral", "trending",
     "youtube", "facebook", "instagram", "twitter", "wikipedia", "getty", "images",
     "photo", "photos", "portrait", "wallpaper", "stock", "alamy", "shutterstock",
-    "parliament", "lok", "sabha", "rajya", "budget", "session", "minister",
+    "parliament", "lok", "sabha", "rajya", "budget", "session",
 }
 
 
@@ -31,7 +31,7 @@ def _verify_wikipedia_person(candidate: str) -> str | None:
     words = clean.split()
     if not (2 <= len(words) <= 4):
         return None
-    if any(w.lower() in STOP_WORDS for w in words):
+    if all(w.lower() in STOP_WORDS for w in words):
         return None
 
     try:
@@ -47,9 +47,7 @@ def _verify_wikipedia_person(candidate: str) -> str | None:
         if hits:
             title = hits[0].get("title", "").strip()
             snippet = re.sub(r"<[^>]+>", "", hits[0].get("snippet", "")).lower()
-            c_lower = clean.lower()
-            t_lower = title.lower()
-            if any(w in t_lower for w in c_lower.split()) and any(
+            if any(
                 k in snippet
                 for k in (
                     "born", "politician", "minister", "actor", "actress",
@@ -64,12 +62,10 @@ def _verify_wikipedia_person(candidate: str) -> str | None:
 
 
 def extract_names_from_title(title: str) -> list[str]:
-    """Extracts likely public-figure names from YouTube title/tags/description (handles Title Case & ALL CAPS)."""
+    """Extracts likely public-figure names from YouTube title/tags/description (Title Case, ALL CAPS, PM/CM titles)."""
     if not title:
         return []
-    # Match 2-3 capitalized OR all-caps words (e.g. "Narendra Modi", "NARENDRA MODI", "PM Modi")
     raw_matches = re.findall(r"\b([A-Z][A-Za-z]{1,18}(?:\s+[A-Z][A-Za-z]{1,18}){1,2})\b", title)
-    # Also normalize ALL CAPS chunks to Title Case for matching
     found = []
     seen = set()
     for raw in raw_matches:
@@ -83,6 +79,7 @@ def extract_names_from_title(title: str) -> list[str]:
             found.append(verified)
         if len(found) >= 6:
             break
+    print(f"[FR-AUTO] Title metadata checked -> extracted: {found}", flush=True)
     return found
 
 
@@ -108,16 +105,17 @@ def _bing_visual_search(jpeg_bytes: bytes) -> str | None:
     try:
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=10.0) as resp:
+            status = getattr(resp, "status", 200)
             raw_html = resp.read().decode("utf-8", errors="ignore")
         decoded = html_lib.unescape(raw_html)
 
         candidates = []
-        candidates.extend(re.findall(r'"(?:title|name|bestGuess|displayName|entityName|caption|text)"\s*:\s*"([^"]{4,75})"', decoded))
+        candidates.extend(re.findall(r'"(?:title|name|bestGuess|displayName|entityName|caption|text|displayText)"\s*:\s*"([^"]{4,75})"', decoded))
         candidates.extend(re.findall(r'aria-label="([^"]{4,75})"', decoded))
         candidates.extend(re.findall(r'alt="([^"]{4,75})"', decoded))
 
         seen = set()
-        for text in candidates[:50]:
+        for text in candidates[:60]:
             for m in re.findall(r"\b([A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18}){1,2})\b", text):
                 low = m.lower()
                 if low in seen:
@@ -125,10 +123,11 @@ def _bing_visual_search(jpeg_bytes: bytes) -> str | None:
                 seen.add(low)
                 verified = _verify_wikipedia_person(m)
                 if verified:
+                    print(f"[WEB-FR] Bing identified face as: {verified}", flush=True)
                     return verified
-        print(f"[WEB-FR] Bing visual search returned {len(candidates)} candidate strings, no verified person match.")
+        print(f"[WEB-FR] Bing status={status} html_len={len(decoded)} candidates={len(candidates)} -> no verified person.", flush=True)
     except Exception as exc:
-        print(f"[WEB-FR] Bing visual search skipped: {exc}")
+        print(f"[WEB-FR] Bing visual search error: {exc}", flush=True)
     return None
 
 

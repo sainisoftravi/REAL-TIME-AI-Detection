@@ -175,7 +175,7 @@ class FaceRecognitionEngine(BaseAIEngine):
                     except ValueError:
                         continue
                 if added:
-                    print(f"[FR-AUTO] Auto-seeded {added} face(s) for '{person_name}' from YouTube/Web.")
+                    print(f"[FR-AUTO] Auto-seeded {added} face(s) for '{person_name}' from YouTube/Web.", flush=True)
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -215,7 +215,7 @@ class FaceRecognitionEngine(BaseAIEngine):
                 with self._unknown_lock:
                     if cache_idx < len(self._unknown_cache):
                         self._unknown_cache[cache_idx] = (emb, time.time(), True)
-                print(f"[FR-AUTO] Reverse search identified unknown face as: {person_name}")
+                print(f"[FR-AUTO] Reverse search identified unknown face as: {person_name}", flush=True)
                 try:
                     self.enroll_face(person_name, crop_bytes, require_single_face=False, min_face_px=36, min_det_score=0.45, dedup_sim=0.92)
                 except ValueError:
