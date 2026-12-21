@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Power, Crosshair, Maximize2, Minimize2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Power, Crosshair, Maximize2, Minimize2, Fullscreen } from "lucide-react";
 import { api, getStreamUrl } from "@/lib/api";
 import type { CameraConfig } from "@/lib/types";
 import { AiConfigModal } from "@/components/cameras/AiConfigModal";
@@ -17,6 +17,16 @@ export default function CamerasPage() {
   const [editingCam, setEditingCam] = useState<CameraConfig | null>(null);
   const [roiCam, setRoiCam] = useState<CameraConfig | null>(null);
   const [focusedCamId, setFocusedCamId] = useState<string | null>(null);
+
+  const toggleFullscreen = (camId: string) => {
+    const el = document.getElementById(`cam-preview-${camId}`);
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      el.requestFullscreen().catch(() => {});
+    }
+  };
 
   const load = async () => {
     const st = await api.getState();
@@ -69,8 +79,8 @@ export default function CamerasPage() {
           const isMax = focusedCamId === cam.id;
           return (
             <div key={cam.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
-              <div className="aspect-video bg-slate-900 relative">
-                <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-fill" />
+              <div id={`cam-preview-${cam.id}`} className="aspect-video bg-slate-900 relative">
+                <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-contain" />
                 <span
                   className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                     online ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-200"
@@ -84,6 +94,13 @@ export default function CamerasPage() {
                   title={isMax ? "Minimize Video" : "Maximize Video"}
                 >
                   {isMax ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+                <button
+                  onClick={() => toggleFullscreen(cam.id)}
+                  className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 shadow-sm transition"
+                  title="Full Screen (Esc to exit)"
+                >
+                  <Fullscreen className="w-4 h-4" />
                 </button>
               </div>
 

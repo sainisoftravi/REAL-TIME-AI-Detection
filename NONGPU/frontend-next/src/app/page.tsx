@@ -9,6 +9,7 @@ import {
   Car,
   Maximize2,
   Minimize2,
+  Fullscreen,
   Grid2x2,
   Grid3x3,
   Play,
@@ -44,6 +45,16 @@ export default function DashboardPage() {
   const [gridCols, setGridCols] = useState<1 | 2 | 3>(2);
   const [focusedCamId, setFocusedCamId] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<DetectionEvent | null>(null);
+
+  const toggleFullscreen = (camId: string) => {
+    const el = document.getElementById(`cam-stage-${camId}`);
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      el.requestFullscreen().catch(() => {});
+    }
+  };
 
   const load = async () => {
     try {
@@ -191,8 +202,15 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <div className="aspect-video bg-slate-900 relative">
-                    <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-fill" />
+                  <div id={`cam-stage-${cam.id}`} className="aspect-video bg-slate-900 relative group">
+                    <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-contain" />
+                    <button
+                      onClick={() => toggleFullscreen(cam.id)}
+                      className="absolute bottom-2.5 right-2.5 p-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 shadow-sm transition"
+                      title="Full Screen (Esc to exit)"
+                    >
+                      <Fullscreen className="w-4 h-4" />
+                    </button>
                   </div>
 
                   {pb?.is_vod && (
