@@ -132,6 +132,13 @@ def fetch_candidate_face_urls(name: str, max_urls: int = 24) -> list[str]:
 
 
 CATEGORY_PACKS: dict[str, list[str]] = {
+    "indian_chief_ministers": [
+        "Yogi Adityanath", "Nitish Kumar", "Mamata Banerjee", "M. K. Stalin",
+        "Devendra Fadnavis", "N. Chandrababu Naidu", "Siddaramaiah", "Bhajan Lal Sharma",
+        "Mohan Yadav", "Vishnu Deo Sai", "Himanta Biswa Sarma", "Bhagwant Mann",
+        "Pushkar Singh Dhami", "Nayab Singh Saini", "Pinarayi Vijayan", "Hemant Soren",
+        "Sukhvinder Singh Sukhu", "Revanth Reddy", "Mohan Charan Majhi", "Pema Khandu",
+    ],
     "indian_ministers": [
         "Narendra Modi", "Amit Shah", "Rajnath Singh", "Nirmala Sitharaman",
         "S. Jaishankar", "Nitin Gadkari", "Kiren Rijiju", "Ashwini Vaishnaw",
@@ -159,14 +166,18 @@ CATEGORY_PACKS: dict[str, list[str]] = {
 
 
 def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
-    """Resolves a role/category keyword (e.g. 'minister', 'president', 'world leaders') into a list of public figures."""
+    """Resolves a role/category keyword (e.g. 'chief minister', 'minister', 'president') into public figures."""
     q = (query or "").strip().lower()
     if not q:
         return []
 
     people: list[str] = []
-    if any(k in q for k in ("minister", "cabinet", "mp", "lok sabha", "parliament")):
-        people.extend(CATEGORY_PACKS["indian_ministers"])
+    if "chief minister" in q or q == "cm":
+        people.extend(CATEGORY_PACKS["indian_chief_ministers"])
+    if any(k in q for k in ("minister", "cabinet", "mp", "lok sabha", "parliament")) and "chief minister" not in q:
+        for p in CATEGORY_PACKS["indian_ministers"]:
+            if p not in people:
+                people.append(p)
     if any(k in q for k in ("president", "prime minister", "pm", "leader", "world", "head of state")):
         for p in CATEGORY_PACKS["world_leaders"]:
             if p not in people:
@@ -180,24 +191,31 @@ def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
             if p not in people:
                 people.append(p)
 
-    # Dynamic Wikipedia links fallback for any custom category query
+    # Dynamic Wikipedia links fallback for ANY custom category/role (e.g. "governors", "actors", "generals")
     if len(people) < max_people:
-        try:
-            enc = urllib.parse.quote_plus(query.strip())
-            wp_url = (
-                f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
-                f"&gsrsearch={enc}&gsrlimit=2&prop=links&pllimit=50&plnamespace=0&format=json"
-            )
-            data = _http_get_json(wp_url, ua=WIKI_UA)
-            for page in data.get("query", {}).get("pages", {}).values():
-                for lnk in page.get("links", []):
-                    t = str(lnk.get("title") or "").strip()
-                    words = t.split()
-                    if 2 <= len(words) <= 3 and all(w[:1].isupper() for w in words):
-                        if not any(b in t.lower() for b in ("list of", "ministry", "cabinet", "government", "election", "party", "parliament", "india", "united")):
-                            if t not in people:
-                                people.append(t)
-        except Exception as exc:
-            print(f"[WEB-FR] Category Wikipedia lookup skipped: {exc}", flush=True)
+        from backend.core.reverse_face_lookup import _verify_wikipedia_person
+
+        for search_q in (f"List of current {query.strip()}", f"List of {query.strip()}", query.strip()):
+            if len(people) >= max_people:
+                break
+            try:
+                enc = urllib.parse.quote_plus(search_q)
+                wp_url = (
+                    f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
+                    f"&gsrsearch={enc}&gsrlimit=2&prop=links&pllimit=80&plnamespace=0&format=json"
+                )
+                data = _http_get_json(wp_url, ua=WIKI_UA)
+                for page in data.get("query", {}).get("pages", {}).values():
+                    for lnk in page.get("links", []):
+                        if len(people) >= max_people:
+                            break
+                        t = str(lnk.get("title") or "").strip()
+                        words = t.split()
+                        if 2 <= len(words) <= 3 and all(w[:1].isupper() for w in words):
+                            if not any(b in t.lower() for b in ("list of", "ministry", "cabinet", "government", "election", "party", "parliament", "india", "united", "state", "district", "act ")):
+                                if t not in people and _verify_wikipedia_person(t):
+                                    people.append(t)
+            except Exception as exc:
+                print(f"[WEB-FR] Category Wikipedia lookup skipped: {exc}", flush=True)
 
     return people[:max_people]

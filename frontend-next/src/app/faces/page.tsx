@@ -7,6 +7,7 @@ import type { FaceProfile } from "@/lib/types";
 
 const CATEGORY_PRESETS = [
   { label: "Indian Ministers", query: "indian minister" },
+  { label: "Chief Ministers", query: "chief minister" },
   { label: "World Presidents & PMs", query: "world president prime minister" },
   { label: "Indian Cricketers", query: "indian cricketer" },
   { label: "Tech CEOs", query: "tech ceo" },

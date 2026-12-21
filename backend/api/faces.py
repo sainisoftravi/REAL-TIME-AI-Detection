@@ -68,6 +68,13 @@ def create_faces_router(manager):
         if not clean_names:
             raise HTTPException(status_code=400, detail="Provide at least one person name")
 
+        # If user typed a role/category (e.g. "Chief minister") into the name box, expand it automatically!
+        category_words = ("minister", "president", "leader", "cricketer", "actor", "governor", "ceo", "general", "politician")
+        if len(clean_names) == 1 and any(cw in clean_names[0].lower() for cw in category_words):
+            expanded = resolve_category_people(clean_names[0], max_people=15)
+            if expanded:
+                clean_names = expanded
+
         target_n = max(1, min(8, int(payload.samples_per_person)))
         fr = manager.registry.get("fr")
         results = []
