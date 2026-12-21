@@ -1,3 +1,4 @@
+from collections import Counter
 import os
 import re
 import html as html_lib
@@ -20,6 +21,10 @@ STOP_WORDS = {
     "youtube", "facebook", "instagram", "twitter", "wikipedia", "getty", "images",
     "photo", "photos", "portrait", "wallpaper", "stock", "alamy", "shutterstock",
     "parliament", "lok", "sabha", "rajya", "budget", "session",
+    "bing", "microsoft", "visual", "search", "sign", "privacy", "cookies",
+    "feedback", "rewards", "copilot", "safesearch", "related", "images",
+    "pages", "including", "similar", "view", "more", "upload", "paste",
+    "camera", "filter", "results", "english", "united", "states",
 }
 
 
@@ -112,23 +117,30 @@ def _bing_visual_search(jpeg_bytes: bytes) -> str | None:
             raw_html = resp.read().decode("utf-8", errors="ignore")
         decoded = html_lib.unescape(raw_html)
 
+        # Extract all result titles, captions, queries & alt texts across the full Bing response
         candidates = []
-        candidates.extend(re.findall(r'"(?:title|name|bestGuess|displayName|entityName|caption|text|displayText)"\s*:\s*"([^"]{4,75})"', decoded))
-        candidates.extend(re.findall(r'aria-label="([^"]{4,75})"', decoded))
-        candidates.extend(re.findall(r'alt="([^"]{4,75})"', decoded))
+        candidates.extend(re.findall(r'"(?:name|title|bestGuess|displayName|entityName|caption|displayText|query)"\s*:\s*"([^"]{4,90})"', decoded))
+        candidates.extend(re.findall(r'alt="([^"]{4,90})"', decoded))
+        candidates.extend(re.findall(r'title="([^"]{4,90})"', decoded))
 
-        seen = set()
-        for text in candidates[:60]:
+        freq: Counter[str] = Counter()
+        for text in candidates:
+            low_t = text.lower()
+            if any(b in low_t for b in ("bing", "microsoft", "visual search", "sign in", "privacy", "cookie", "feedback", "rewards", "copilot")):
+                continue
             for m in re.findall(r"\b([A-Z][a-z]{1,18}(?:\s+[A-Z][a-z]{1,18}){1,2})\b", text):
-                low = m.lower()
-                if low in seen:
+                words = m.split()
+                if any(w.lower() in STOP_WORDS for w in words):
                     continue
-                seen.add(low)
-                verified = _verify_wikipedia_person(m)
-                if verified:
-                    print(f"[WEB-FR] Bing identified face as: {verified}", flush=True)
-                    return verified
-        print(f"[WEB-FR] Bing status={status} html_len={len(decoded)} candidates={len(candidates)} -> no verified person.", flush=True)
+                freq[m] += 1
+
+        top_phrases = [phrase for phrase, _ in freq.most_common(12)]
+        for phrase in top_phrases:
+            verified = _verify_wikipedia_person(phrase)
+            if verified:
+                print(f"[WEB-FR] Bing identified face as: {verified}", flush=True)
+                return verified
+        print(f"[WEB-FR] Bing status={status} html_len={len(decoded)} top_phrases={top_phrases[:5]} -> no verified person.", flush=True)
     except Exception as exc:
         print(f"[WEB-FR] Bing visual search error: {exc}", flush=True)
     return None
