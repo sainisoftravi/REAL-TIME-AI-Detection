@@ -8,6 +8,7 @@ import {
   Users,
   Car,
   Maximize2,
+  Minimize2,
   Grid2x2,
   Grid3x3,
   Play,
@@ -41,6 +42,7 @@ export default function DashboardPage() {
   const [state, setState] = useState<AppStateResponse | null>(null);
   const [stats, setStats] = useState<EventStatsResponse | null>(null);
   const [gridCols, setGridCols] = useState<1 | 2 | 3>(2);
+  const [focusedCamId, setFocusedCamId] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<DetectionEvent | null>(null);
 
   const load = async () => {
@@ -70,8 +72,9 @@ export default function DashboardPage() {
   const totalLivePeople = Object.values(liveCounts).reduce((a, b) => a + (b.people || 0), 0);
   const totalLiveVehicles = Object.values(liveCounts).reduce((a, b) => a + (b.vehicles || 0), 0);
 
+  const visibleCameras = focusedCamId ? cameras.filter((c) => c.id === focusedCamId) : cameras;
   const gridClass =
-    gridCols === 1 ? "grid-cols-1" : gridCols === 3 ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-2";
+    focusedCamId || gridCols === 1 ? "grid-cols-1" : gridCols === 3 ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-2";
 
   return (
     <div className="space-y-6">
@@ -122,10 +125,19 @@ export default function DashboardPage() {
 
       {/* Main Split: Camera Wall + Alert Ticker */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 space-y-4">
+        <div className={`${focusedCamId ? "xl:col-span-3" : "xl:col-span-2"} space-y-4`}>
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900">Live Multi-Camera Wall</h2>
             <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-xs">
+              {focusedCamId && (
+                <button
+                  onClick={() => setFocusedCamId(null)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold mr-1"
+                  title="Restore Grid"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" /> Restore Grid
+                </button>
+              )}
               <button
                 onClick={() => setGridCols(1)}
                 className={`p-1.5 rounded-lg ${gridCols === 1 ? "bg-emerald-50 text-emerald-700" : "text-slate-400 hover:text-slate-700"}`}
@@ -151,10 +163,11 @@ export default function DashboardPage() {
           </div>
 
           <div className={`grid gap-4 ${gridClass}`}>
-            {cameras.map((cam) => {
+            {visibleCameras.map((cam) => {
               const lc = liveCounts[cam.id];
               const ioc = inOutCounts[cam.id];
               const pb = playback[cam.id];
+              const isMax = focusedCamId === cam.id;
               return (
                 <div key={cam.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
                   <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
@@ -162,12 +175,19 @@ export default function DashboardPage() {
                       <span className={`w-2 h-2 rounded-full ${cam.enabled ? "bg-emerald-500" : "bg-slate-400"}`} />
                       <span className="text-xs font-bold text-slate-900 truncate">{cam.name}</span>
                     </div>
-                    <div className="flex items-center gap-1 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {(cam.ai_modules || []).map((m) => (
                         <span key={m} className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase font-semibold">
                           {m}
                         </span>
                       ))}
+                      <button
+                        onClick={() => setFocusedCamId(isMax ? null : cam.id)}
+                        className="p-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300"
+                        title={isMax ? "Minimize Video" : "Maximize Video"}
+                      >
+                        {isMax ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                      </button>
                     </div>
                   </div>
 

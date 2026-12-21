@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Power, Crosshair } from "lucide-react";
+import { Plus, Pencil, Trash2, Power, Crosshair, Maximize2, Minimize2 } from "lucide-react";
 import { api, getStreamUrl } from "@/lib/api";
 import type { CameraConfig } from "@/lib/types";
 import { AiConfigModal } from "@/components/cameras/AiConfigModal";
@@ -16,6 +16,7 @@ export default function CamerasPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [editingCam, setEditingCam] = useState<CameraConfig | null>(null);
   const [roiCam, setRoiCam] = useState<CameraConfig | null>(null);
+  const [focusedCamId, setFocusedCamId] = useState<string | null>(null);
 
   const load = async () => {
     const st = await api.getState();
@@ -62,9 +63,10 @@ export default function CamerasPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {cameras.map((cam) => {
+      <div className={`grid gap-4 ${focusedCamId ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"}`}>
+        {(focusedCamId ? cameras.filter((c) => c.id === focusedCamId) : cameras).map((cam) => {
           const online = activeWorkers.has(cam.id);
+          const isMax = focusedCamId === cam.id;
           return (
             <div key={cam.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
               <div className="aspect-video bg-slate-900 relative">
@@ -76,6 +78,13 @@ export default function CamerasPage() {
                 >
                   {online ? "LIVE" : "PAUSED"}
                 </span>
+                <button
+                  onClick={() => setFocusedCamId(isMax ? null : cam.id)}
+                  className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-800 border border-slate-200 shadow-sm"
+                  title={isMax ? "Minimize Video" : "Maximize Video"}
+                >
+                  {isMax ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
               </div>
 
               <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
