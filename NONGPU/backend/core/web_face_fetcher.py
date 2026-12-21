@@ -129,3 +129,75 @@ def fetch_candidate_face_urls(name: str, max_urls: int = 24) -> list[str]:
         if len(out) >= max_urls:
             break
     return out
+
+
+CATEGORY_PACKS: dict[str, list[str]] = {
+    "indian_ministers": [
+        "Narendra Modi", "Amit Shah", "Rajnath Singh", "Nirmala Sitharaman",
+        "S. Jaishankar", "Nitin Gadkari", "Kiren Rijiju", "Ashwini Vaishnaw",
+        "Piyush Goyal", "Dharmendra Pradhan", "Mansukh Mandaviya", "Bhupender Yadav",
+        "Hardeep Singh Puri", "Jyotiraditya Scindia", "Sarbananda Sonowal", "Pralhad Joshi",
+        "Yogi Adityanath", "Rahul Gandhi", "Mallikarjun Kharge", "Akhilesh Yadav",
+    ],
+    "world_leaders": [
+        "Narendra Modi", "Donald Trump", "Joe Biden", "Vladimir Putin",
+        "Xi Jinping", "Emmanuel Macron", "Keir Starmer", "Olaf Scholz",
+        "Giorgia Meloni", "Justin Trudeau", "Benjamin Netanyahu", "Volodymyr Zelenskyy",
+        "Recep Tayyip Erdogan", "Mohammed bin Salman", "Anthony Albanese", "Shigeru Ishiba",
+        "Luiz Inacio Lula da Silva", "Cyril Ramaphosa", "Pedro Sanchez", "Mark Rutte",
+    ],
+    "indian_cricketers": [
+        "Virat Kohli", "Rohit Sharma", "MS Dhoni", "Jasprit Bumrah",
+        "Hardik Pandya", "Ravindra Jadeja", "KL Rahul", "Shubman Gill",
+        "Rishabh Pant", "Suryakumar Yadav", "Sachin Tendulkar", "Gautam Gambhir",
+    ],
+    "tech_ceos": [
+        "Sundar Pichai", "Satya Nadella", "Elon Musk", "Tim Cook",
+        "Mark Zuckerberg", "Jensen Huang", "Sam Altman", "Jeff Bezos",
+    ],
+}
+
+
+def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
+    """Resolves a role/category keyword (e.g. 'minister', 'president', 'world leaders') into a list of public figures."""
+    q = (query or "").strip().lower()
+    if not q:
+        return []
+
+    people: list[str] = []
+    if any(k in q for k in ("minister", "cabinet", "mp", "lok sabha", "parliament")):
+        people.extend(CATEGORY_PACKS["indian_ministers"])
+    if any(k in q for k in ("president", "prime minister", "pm", "leader", "world", "head of state")):
+        for p in CATEGORY_PACKS["world_leaders"]:
+            if p not in people:
+                people.append(p)
+    if any(k in q for k in ("cricket", "ipl", "bcci")):
+        for p in CATEGORY_PACKS["indian_cricketers"]:
+            if p not in people:
+                people.append(p)
+    if any(k in q for k in ("ceo", "tech", "founder")):
+        for p in CATEGORY_PACKS["tech_ceos"]:
+            if p not in people:
+                people.append(p)
+
+    # Dynamic Wikipedia links fallback for any custom category query
+    if len(people) < max_people:
+        try:
+            enc = urllib.parse.quote_plus(query.strip())
+            wp_url = (
+                f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
+                f"&gsrsearch={enc}&gsrlimit=2&prop=links&pllimit=50&plnamespace=0&format=json"
+            )
+            data = _http_get_json(wp_url, ua=WIKI_UA)
+            for page in data.get("query", {}).get("pages", {}).values():
+                for lnk in page.get("links", []):
+                    t = str(lnk.get("title") or "").strip()
+                    words = t.split()
+                    if 2 <= len(words) <= 3 and all(w[:1].isupper() for w in words):
+                        if not any(b in t.lower() for b in ("list of", "ministry", "cabinet", "government", "election", "party", "parliament", "india", "united")):
+                            if t not in people:
+                                people.append(t)
+        except Exception as exc:
+            print(f"[WEB-FR] Category Wikipedia lookup skipped: {exc}", flush=True)
+
+    return people[:max_people]

@@ -1,30 +1,53 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { UserPlus, Trash2, Search, Globe } from "lucide-react";
+import { UserPlus, Trash2, Search, Globe, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import type { FaceProfile } from "@/lib/types";
+
+const CATEGORY_PRESETS = [
+  { label: "Indian Ministers", query: "indian minister" },
+  { label: "World Presidents & PMs", query: "world president prime minister" },
+  { label: "Indian Cricketers", query: "indian cricketer" },
+  { label: "Tech CEOs", query: "tech ceo" },
+];
 
 export default function FacesPage() {
   const [faces, setFaces] = useState<FaceProfile[]>([]);
   const [name, setName] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [webNames, setWebNames] = useState("");
+  const [catQuery, setCatQuery] = useState("");
   const [samplesCount, setSamplesCount] = useState(4);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [webBusy, setWebBusy] = useState(false);
+  const [catStatus, setCatStatus] = useState<{
+    running: boolean;
+    query: string;
+    done: number;
+    total: number;
+    current: string;
+    enrolled_total: number;
+  } | null>(null);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
   const load = async () => {
-    const res = await api.listFaces();
+    const [res, st] = await Promise.all([api.listFaces(), api.getEnrollStatus()]);
     setFaces(res.faces || []);
+    setCatStatus(st);
   };
 
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    if (!catStatus?.running) return;
+    const id = setInterval(load, 2500);
+    return () => clearInterval(id);
+  }, [catStatus?.running]);
 
   const handleEnroll = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,6 +91,21 @@ export default function FacesPage() {
     }
   };
 
+  const startCategoryEnroll = async (queryText: string) => {
+    const q = queryText.trim();
+    if (!q) return;
+    setErr("");
+    setMsg("");
+    try {
+      const res = await api.autoEnrollCategory(q, 20, 2);
+      setMsg(`Started bulk enrollment for "${q}" (${res.total} people). Faces will appear below automatically...`);
+      setCatQuery("");
+      await load();
+    } catch (ex: unknown) {
+      setErr(ex instanceof Error ? ex.message : "Category auto-enroll failed");
+    }
+  };
+
   const handleDelete = async (f: FaceProfile) => {
     if (!confirm(`Remove this photo of "${f.name}" from FR Gallery?`)) return;
     await api.deleteFace(f.id);
@@ -76,7 +114,6 @@ export default function FacesPage() {
 
   const filtered = faces.filter((f) => f.name.toLowerCase().includes(search.toLowerCase()));
 
-  // Group by person name
   const grouped = filtered.reduce<Record<string, FaceProfile[]>>((acc, f) => {
     const key = f.name || "Unknown";
     if (!acc[key]) acc[key] = [];
@@ -86,19 +123,74 @@ export default function FacesPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      {/* Web / Google Images Auto-Enroll */}
+      {/* Bulk Category / Role Auto-Enroll */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-emerald-600" />
+            Bulk Auto-Enroll by Role / Category (e.g. minister, president, world leaders)
+          </h2>
+          <span className="text-[11px] text-slate-500">Enrolls up to 20 public figures in background</span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            startCategoryEnroll(catQuery);
+          }}
+          className="flex flex-wrap items-center gap-3"
+        >
+          <input
+            type="text"
+            placeholder="Type role or category (e.g. minister, president, cricket)"
+            value={catQuery}
+            onChange={(e) => setCatQuery(e.target.value)}
+            required
+            className="flex-1 min-w-[260px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+          />
+          <button
+            type="submit"
+            disabled={Boolean(catStatus?.running)}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 shadow-sm"
+          >
+            {catStatus?.running ? `Enrolling ${catStatus.done}/${catStatus.total}...` : "Auto-Enroll Category"}
+          </button>
+        </form>
+
+        <div className="flex flex-wrap gap-2">
+          {CATEGORY_PRESETS.map((p) => (
+            <button
+              key={p.query}
+              type="button"
+              disabled={Boolean(catStatus?.running)}
+              onClick={() => startCategoryEnroll(p.query)}
+              className="text-xs px-3 py-1 rounded-full bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 font-medium disabled:opacity-50"
+            >
+              + {p.label}
+            </button>
+          ))}
+        </div>
+
+        {catStatus?.running && (
+          <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 font-medium">
+            Enrolling <strong>{catStatus.current}</strong> ({catStatus.done}/{catStatus.total}) • {catStatus.enrolled_total} face photos added so far...
+          </div>
+        )}
+      </div>
+
+      {/* Web / Google Images Auto-Enroll by Name */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Globe className="w-4 h-4 text-emerald-600" />
-            Auto-Fetch &amp; Enroll Multiple Faces from Web / Google Images
+            Auto-Fetch &amp; Enroll by Specific Name(s)
           </h2>
           <span className="text-[11px] text-slate-500">Auto-verifies single clear face via InsightFace</span>
         </div>
         <form onSubmit={handleWebAutoEnroll} className="flex flex-wrap items-center gap-3">
           <input
             type="text"
-            placeholder="Enter names (e.g. Narendra Modi, Amit Shah)"
+            placeholder="Enter names (e.g. Narendra Modi, Amit Shah, Kiren Rijiju)"
             value={webNames}
             onChange={(e) => setWebNames(e.target.value)}
             required
@@ -201,7 +293,7 @@ export default function FacesPage() {
             </div>
           ))}
           {filtered.length === 0 && (
-            <div className="text-center text-xs text-slate-400 py-8">No enrolled faces yet. Use Web Auto-Fetch or upload photos above.</div>
+            <div className="text-center text-xs text-slate-400 py-8">No enrolled faces yet. Use Category Auto-Enroll, Web Auto-Fetch, or upload photos above.</div>
           )}
         </div>
       </div>

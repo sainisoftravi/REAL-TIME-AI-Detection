@@ -142,6 +142,15 @@ export const api = {
         body: JSON.stringify({ names, samples_per_person }),
       }
     ),
+  autoEnrollCategory: (query: string, max_people = 20, samples_per_person = 2) =>
+    req<{ status: string; people: string[]; total: number }>("/api/faces/auto_enroll_category", {
+      method: "POST",
+      body: JSON.stringify({ query, max_people, samples_per_person }),
+    }),
+  getEnrollStatus: () =>
+    req<{ running: boolean; query: string; done: number; total: number; current: string; enrolled_total: number }>(
+      "/api/faces/enroll_status"
+    ),
   deleteFace: (faceId: string) => req<{ status: string }>(`/api/faces/${faceId}`, { method: "DELETE" }),
 
   // System
