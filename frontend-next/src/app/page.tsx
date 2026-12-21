@@ -26,7 +26,7 @@ import {
   Bar,
   CartesianGrid,
 } from "recharts";
-import { api } from "@/lib/api";
+import { api, getStreamUrl } from "@/lib/api";
 import type { AppStateResponse, DetectionEvent, EventStatsResponse } from "@/lib/types";
 import { InspectorModal } from "@/components/detections/InspectorModal";
 import { useAuth } from "@/components/layout/AppShell";
@@ -172,7 +172,7 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="aspect-video bg-slate-900 relative">
-                    <img src={`/video_feed/${cam.id}`} alt={cam.name} className="w-full h-full object-fill" />
+                    <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-fill" />
                   </div>
 
                   {pb?.is_vod && (

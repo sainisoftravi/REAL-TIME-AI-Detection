@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X, Undo2, Check, Trash2 } from "lucide-react";
 import type { CameraConfig } from "@/lib/types";
-import { api } from "@/lib/api";
+import { api, getStreamUrl } from "@/lib/api";
 
 interface Props {
   camera: CameraConfig | null;
@@ -103,7 +103,7 @@ export function RoiStudio({ camera, onClose, onSaved }: Props) {
         </div>
 
         <div className="relative w-full aspect-video bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
-          <img src={`/video_feed/${camera.id}`} alt={camera.name} className="w-full h-full object-fill select-none" />
+          <img src={getStreamUrl(camera.id)} alt={camera.name} className="w-full h-full object-fill select-none" />
           <canvas
             ref={canvasRef}
             width={960}

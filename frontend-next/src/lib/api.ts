@@ -8,6 +8,12 @@ import type {
   User,
 } from "./types";
 
+export function getStreamUrl(camId: string): string {
+  if (typeof window === "undefined") return `/video_feed/${camId}`;
+  const port = process.env.NEXT_PUBLIC_BACKEND_PORT || "8090";
+  return `${window.location.protocol}//${window.location.hostname}:${port}/video_feed/${camId}`;
+}
+
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,

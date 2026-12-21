@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, Power, Crosshair } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, getStreamUrl } from "@/lib/api";
 import type { CameraConfig } from "@/lib/types";
 import { AiConfigModal } from "@/components/cameras/AiConfigModal";
 import { RoiStudio } from "@/components/cameras/RoiStudio";
@@ -68,7 +68,7 @@ export default function CamerasPage() {
           return (
             <div key={cam.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
               <div className="aspect-video bg-slate-900 relative">
-                <img src={`/video_feed/${cam.id}`} alt={cam.name} className="w-full h-full object-fill" />
+                <img src={getStreamUrl(cam.id)} alt={cam.name} className="w-full h-full object-fill" />
                 <span
                   className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                     online ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-200"
