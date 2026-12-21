@@ -27,6 +27,19 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
         for host in ("youtube.com/", "youtu.be/", "vimeo.com/", "dailymotion.com/", "twitch.tv/", "facebook.com/", "instagram.com/")
     )
     if is_web_platform:
+        # 1. Fast local cache check for YouTube video ID before hitting network
+        m_yt = re.search(r"(?:v=|youtu\.be/|youtube\.com/(?:shorts|live)/)([A-Za-z0-9_-]{6,})", src)
+        if m_yt:
+            fast_id = re.sub(r"[^A-Za-z0-9_-]", "", m_yt.group(1))
+            video_exts = (".mp4", ".mkv", ".webm", ".mov", ".avi")
+            cached = [
+                p for p in glob.glob(os.path.join(VIDEOS_DIR, f"yt_{fast_id}.*"))
+                if p.lower().endswith(video_exts) and os.path.getsize(p) > 1024
+            ]
+            if cached:
+                print(f"[VIDEO] Using cached YouTube video: {cached[0]}", flush=True)
+                return cached[0], True
+
         try:
             import yt_dlp
 
@@ -58,16 +71,17 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
                     except OSError:
                         pass
 
+                video_exts = (".mp4", ".mkv", ".webm", ".mov", ".avi")
                 if not is_live:
                     existing = [
                         p for p in glob.glob(os.path.join(VIDEOS_DIR, f"yt_{vid_id}.*"))
-                        if not p.endswith(".part") and os.path.getsize(p) > 1024
+                        if p.lower().endswith(video_exts) and os.path.getsize(p) > 1024
                     ]
                     if existing:
-                        print(f"[VIDEO] Using cached YouTube video: {existing[0]}")
+                        print(f"[VIDEO] Using cached YouTube video: {existing[0]}", flush=True)
                         return existing[0], True
 
-                    print(f"[VIDEO] Downloading YouTube video '{info.get('title', vid_id)}' for AI playback...")
+                    print(f"[VIDEO] Downloading YouTube video '{info.get('title', vid_id)}' for AI playback...", flush=True)
                     dl_opts = {
                         "format": "bv*[height<=720][fps<=30][ext=mp4]/b[height<=720][fps<=30][ext=mp4]/bv*[height<=720][ext=mp4]/b[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]/bv*/b",
                         "outtmpl": os.path.join(VIDEOS_DIR, f"yt_{vid_id}.%(ext)s"),
@@ -83,10 +97,10 @@ def resolve_video_source(url: str) -> tuple[str, bool]:
 
                     downloaded = [
                         p for p in glob.glob(os.path.join(VIDEOS_DIR, f"yt_{vid_id}.*"))
-                        if not p.endswith(".part") and os.path.getsize(p) > 1024
+                        if p.lower().endswith(video_exts) and os.path.getsize(p) > 1024
                     ]
                     if downloaded:
-                        print(f"[VIDEO] Downloaded YouTube video to: {downloaded[0]}")
+                        print(f"[VIDEO] Downloaded YouTube video to: {downloaded[0]}", flush=True)
                         return downloaded[0], True
 
                 stream_url = info.get("url")
