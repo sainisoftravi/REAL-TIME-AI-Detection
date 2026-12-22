@@ -169,6 +169,14 @@ def fetch_candidate_face_urls(name: str, max_urls: int = 28, multi_angle: bool =
     return out
 
 
+def _matches_region(text: str, region_hints: tuple[str, ...]) -> bool:
+    """Word-boundary region match (e.g. prevents 'indian' from matching 'indiana')."""
+    if not region_hints:
+        return True
+    pattern = r"\b(?:" + "|".join(re.escape(rg) for rg in region_hints) + r")\b"
+    return bool(re.search(pattern, (text or "").lower()))
+
+
 def _filter_human_titles_batch(titles: list[str], role_hints: tuple[str, ...] = (), region_hints: tuple[str, ...] = ()) -> list[str]:
     """Batch-verifies Wikipedia titles (up to 20 per call) as human biographies matching optional role/region."""
     verified: list[str] = []
@@ -190,7 +198,7 @@ def _filter_human_titles_batch(titles: list[str], role_hints: tuple[str, ...] = 
                     continue
                 if role_hints and not any(rh in ext for rh in role_hints):
                     continue
-                if region_hints and not any(rg in ext for rg in region_hints):
+                if not _matches_region(ext, region_hints):
                     continue
                 verified.append(t)
         except Exception as exc:
@@ -262,6 +270,8 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
                 data = _http_get_json(wp_url, ua=WIKI_UA)
                 for page in data.get("query", {}).get("pages", {}).values():
                     ptitle = str(page.get("title") or "").lower()
+                    if region_hints and not _matches_region(ptitle, region_hints):
+                        continue
                     if key_terms and not any(kt in ptitle for kt in key_terms) and not any(rh in ptitle for rh in role_hints):
                         continue
                     for lnk in page.get("links", []):
@@ -292,7 +302,10 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
             cs = _http_get_json(cat_search, ua=WIKI_UA)
             cat_titles: list[str] = []
             for hit in cs.get("query", {}).get("search", []):
-                ctitle = urllib.parse.quote(str(hit.get("title") or ""))
+                raw_ctitle = str(hit.get("title") or "")
+                if region_hints and not _matches_region(raw_ctitle, region_hints):
+                    continue
+                ctitle = urllib.parse.quote(raw_ctitle)
                 cm_url = f"https://en.wikipedia.org/w/api.php?action=query&list=categorymembers&cmtitle={ctitle}&cmnamespace=0&cmlimit=40&format=json"
                 cm = _http_get_json(cm_url, ua=WIKI_UA)
                 for m in cm.get("query", {}).get("categorymembers", []):
@@ -327,7 +340,7 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
                     continue
                 if role_hints and not any(rh in ext for rh in role_hints):
                     continue
-                if region_hints and not any(rg in ext for rg in region_hints):
+                if not _matches_region(ext, region_hints):
                     continue
                 _add(t)
         except Exception as exc:
