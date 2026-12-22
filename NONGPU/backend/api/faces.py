@@ -16,8 +16,12 @@ class AutoEnrollPayload(BaseModel):
 
 class CategoryEnrollPayload(BaseModel):
     query: str
-    max_people: int = 20
-    samples_per_person: int = 2
+    max_people: int = 30
+    samples_per_person: int = 4
+
+
+class RenameFacePayload(BaseModel):
+    name: str
 
 
 _cat_lock = threading.Lock()
@@ -68,17 +72,18 @@ def create_faces_router(manager):
         if not clean_names:
             raise HTTPException(status_code=400, detail="Provide at least one person name")
 
-        # If user typed a role/category (e.g. "Chief minister") into the name box, expand it automatically!
         category_words = (
             "minister", "president", "leader", "cricketer", "actor", "actress",
             "governor", "ceo", "general", "politician", "celebrity", "celebrities",
-            "singer", "bollywood", "hollywood", "footballer", "athlete", "scientist", "player",
+            "singer", "bollywood", "hollywood", "footballer", "athlete", "scientist",
+            "player", "anchor", "journalist", "presenter", "host", "reporter",
+            "comedian", "musician", "director", "author", "model", "hero",
         )
         if len(clean_names) == 1 and (
             " " not in clean_names[0]
             or any(cw in clean_names[0].lower() for cw in category_words)
         ):
-            expanded = resolve_category_people(clean_names[0], max_people=15)
+            expanded = resolve_category_people(clean_names[0], max_people=25)
             if expanded:
                 clean_names = expanded
 
@@ -87,7 +92,7 @@ def create_faces_router(manager):
         results = []
 
         for person_name in clean_names:
-            urls = fetch_candidate_face_urls(person_name, max_urls=target_n * 6)
+            urls = fetch_candidate_face_urls(person_name, max_urls=target_n * 7, multi_angle=True)
             enrolled_entries = []
             skipped = 0
             for url in urls:
@@ -102,9 +107,10 @@ def create_faces_router(manager):
                         person_name,
                         img_bytes,
                         require_single_face=True,
-                        min_face_px=56,
-                        min_det_score=0.60,
-                        dedup_sim=0.92,
+                        min_face_px=52,
+                        min_det_score=0.58,
+                        dedup_sim=0.86,
+                        anchor_sim_min=0.40,
                     )
                     enrolled_entries.append(entry)
                 except ValueError:
@@ -126,11 +132,11 @@ def create_faces_router(manager):
             if _cat_status["running"]:
                 raise HTTPException(status_code=409, detail=f"Category enrollment already running ({_cat_status['done']}/{_cat_status['total']})")
 
-        people = resolve_category_people(payload.query, max_people=max(1, min(35, payload.max_people)))
+        people = resolve_category_people(payload.query, max_people=max(1, min(50, payload.max_people)))
         if not people:
             raise HTTPException(status_code=404, detail="No public figures matched that category keyword")
 
-        target_n = max(1, min(4, int(payload.samples_per_person)))
+        target_n = max(1, min(6, int(payload.samples_per_person)))
         fr = manager.registry.get("fr")
 
         with _cat_lock:
@@ -154,7 +160,7 @@ def create_faces_router(manager):
                     if existing >= target_n:
                         continue
 
-                    urls = fetch_candidate_face_urls(person_name, max_urls=target_n * 5)
+                    urls = fetch_candidate_face_urls(person_name, max_urls=target_n * 6, multi_angle=True)
                     added = 0
                     for u in urls:
                         if existing + added >= target_n:
@@ -167,9 +173,10 @@ def create_faces_router(manager):
                                 person_name,
                                 img_b,
                                 require_single_face=True,
-                                min_face_px=56,
-                                min_det_score=0.60,
-                                dedup_sim=0.92,
+                                min_face_px=52,
+                                min_det_score=0.58,
+                                dedup_sim=0.86,
+                                anchor_sim_min=0.40,
                             )
                             added += 1
                             with _cat_lock:
@@ -184,6 +191,19 @@ def create_faces_router(manager):
 
         threading.Thread(target=_bg_worker, daemon=True).start()
         return {"status": "started", "people": people, "total": len(people)}
+
+    @r.patch("/{face_id}")
+    def rename_face(face_id: str, payload: RenameFacePayload):
+        fr = manager.registry.get("fr")
+        if not fr.rename_face(face_id, payload.name):
+            raise HTTPException(status_code=404, detail="Face not found or invalid name")
+        return {"status": "ok"}
+
+    @r.delete("/person/{person_name}")
+    def delete_person(person_name: str):
+        fr = manager.registry.get("fr")
+        removed = fr.delete_person(person_name)
+        return {"status": "ok", "removed": removed}
 
     @r.delete("/{face_id}")
     def delete_face(face_id: str):

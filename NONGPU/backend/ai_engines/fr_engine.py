@@ -67,6 +67,7 @@ class FaceRecognitionEngine(BaseAIEngine):
         min_face_px: int = 40,
         min_det_score: float = 0.45,
         dedup_sim: float = 0.0,
+        anchor_sim_min: float = 0.0,
     ) -> dict:
         arr = np.frombuffer(image_bytes, dtype=np.uint8)
         img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
@@ -89,12 +90,19 @@ class FaceRecognitionEngine(BaseAIEngine):
 
         emb = face.normed_embedding.astype(np.float32)
 
-        if dedup_sim > 0.0:
+        if dedup_sim > 0.0 or anchor_sim_min > 0.0:
             clean_name = name.strip().lower()
             with self.gallery_lock:
-                for g in self.gallery:
-                    if g["name"].strip().lower() == clean_name and float(np.dot(emb, g["vec"])) >= dedup_sim:
-                        raise ValueError("Duplicate angle already enrolled")
+                same_person_sims = [
+                    float(np.dot(emb, g["vec"]))
+                    for g in self.gallery
+                    if g["name"].strip().lower() == clean_name
+                ]
+            if same_person_sims:
+                if dedup_sim > 0.0 and max(same_person_sims) >= dedup_sim:
+                    raise ValueError("Duplicate angle already enrolled")
+                if anchor_sim_min > 0.0 and max(same_person_sims) < anchor_sim_min:
+                    raise ValueError("Face does not match primary portrait of this person")
 
         face_id = f"face-{uuid.uuid4().hex[:8]}"
         filename = f"{face_id}.jpg"
@@ -128,19 +136,72 @@ class FaceRecognitionEngine(BaseAIEngine):
             self._save_gallery()
             return removed
 
-    def _match(self, emb: np.ndarray, threshold: float):
+    def rename_face(self, face_id: str, new_name: str) -> bool:
+        clean = new_name.strip()
+        if not clean:
+            return False
+        with self.gallery_lock:
+            for g in self.gallery:
+                if g["id"] == face_id:
+                    g["name"] = clean
+                    self._save_gallery()
+                    return True
+            return False
+
+    def delete_person(self, person_name: str) -> int:
+        target = person_name.strip().lower()
+        if not target:
+            return 0
+        with self.gallery_lock:
+            kept = []
+            removed = 0
+            for g in self.gallery:
+                if g["name"].strip().lower() == target:
+                    removed += 1
+                    img_path = os.path.join(FACE_DIR, g["image"])
+                    if os.path.exists(img_path):
+                        os.remove(img_path)
+                else:
+                    kept.append(g)
+            self.gallery = kept
+            self._save_gallery()
+            return removed
+
+    @staticmethod
+    def _is_side_profile(face) -> bool:
+        """Detects 3/4 or side-profile yaw from InsightFace 5-point landmarks (eyes + nose)."""
+        kps = getattr(face, "kps", None)
+        if kps is None or len(kps) < 3:
+            return False
+        le_x, re_x, nose_x = float(kps[0][0]), float(kps[1][0]), float(kps[2][0])
+        eye_dist = abs(re_x - le_x)
+        if eye_dist < 4.0:
+            return True
+        mid_x = 0.5 * (le_x + re_x)
+        yaw_asym = abs(nose_x - mid_x) / eye_dist
+        return yaw_asym >= 0.34
+
+    def _match(self, emb: np.ndarray, threshold: float, is_side_profile: bool = False):
         with self.gallery_lock:
             if not self.gallery:
                 return "UNKNOWN", 0.0, False
-            best_name = "UNKNOWN"
-            best_sim = -1.0
+            per_person_best: dict[str, float] = {}
             for g in self.gallery:
                 sim = float(np.dot(emb, g["vec"]))
-                if sim > best_sim:
-                    best_sim = sim
-                    best_name = g["name"]
+                pname = g["name"]
+                if sim > per_person_best.get(pname, -1.0):
+                    per_person_best[pname] = sim
+            ranked = sorted(per_person_best.items(), key=lambda x: x[1], reverse=True)
+            best_name, best_sim = ranked[0]
+            second_sim = ranked[1][1] if len(ranked) > 1 else 0.0
+
             if best_sim >= threshold:
                 return best_name, best_sim, True
+            if is_side_profile:
+                side_thresh = max(0.34, threshold - 0.08)
+                margin_ok = (len(ranked) == 1) or ((best_sim - second_sim) >= 0.07)
+                if best_sim >= side_thresh and margin_ok:
+                    return best_name, best_sim, True
             return "UNKNOWN", max(0.0, best_sim), False
 
     def auto_seed_names(self, names: list[str], samples_per_person: int = 3):
@@ -243,7 +304,8 @@ class FaceRecognitionEngine(BaseAIEngine):
             if (x2 - x1) < 16 or (y2 - y1) < 16:
                 continue
             emb = f.normed_embedding.astype(np.float32)
-            name, sim, matched = self._match(emb, fr_thresh)
+            is_side = self._is_side_profile(f)
+            name, sim, matched = self._match(emb, fr_thresh, is_side_profile=is_side)
             if not matched and options.get("fr_auto_identify", True):
                 if det_score >= 0.60 and (x2 - x1) >= 48 and (y2 - y1) >= 48:
                     self._schedule_unknown_identify(img, (x1, y1, x2, y2), emb)

@@ -151,6 +151,13 @@ export const api = {
     req<{ running: boolean; query: string; done: number; total: number; current: string; enrolled_total: number }>(
       "/api/faces/enroll_status"
     ),
+  renameFace: (faceId: string, name: string) =>
+    req<{ status: string }>(`/api/faces/${faceId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }),
+  deletePerson: (personName: string) =>
+    req<{ status: string; removed: number }>(`/api/faces/person/${encodeURIComponent(personName)}`, { method: "DELETE" }),
   deleteFace: (faceId: string) => req<{ status: string }>(`/api/faces/${faceId}`, { method: "DELETE" }),
 
   // System

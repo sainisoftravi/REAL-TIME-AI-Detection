@@ -10,6 +10,24 @@ USER_AGENT = (
 )
 WIKI_UA = "VisionAI-Platform/1.0 (https://github.com/sainisoftravi/REAL-TIME-AI-Detection)"
 
+BIO_MARKERS = (
+    "born", "actor", "actress", "singer", "politician", "minister",
+    "president", "prime minister", "player", "cricketer", "footballer",
+    "athlete", "director", "musician", "artist", "celebrity", "writer",
+    "ceo", "scientist", "journalist", "anchor", "presenter", "governor",
+    "businessperson", "host", "comedian", "model",
+)
+
+ROLE_SYNONYMS = {
+    "anchor": ["news presenter", "television journalist", "news anchor"],
+    "host": ["television presenter", "talk show host"],
+    "minister": ["government minister", "cabinet minister"],
+    "chief minister": ["chief ministers of India"],
+    "actor": ["film actor", "actress"],
+    "celebrity": ["actor", "singer", "film personality"],
+    "cricketer": ["cricketers"],
+}
+
 
 def _http_get_json(url: str, timeout: float = 8.0, ua: str = USER_AGENT) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "application/json"})
@@ -56,19 +74,19 @@ def _fetch_google_cse(name: str, limit: int = 10) -> list[str]:
             if link and link.startswith("http"):
                 urls.append(link)
     except Exception as exc:
-        print(f"[WEB-FR] Google CSE skipped: {exc}")
+        print(f"[WEB-FR] Google CSE skipped: {exc}", flush=True)
     return urls
 
 
-def _fetch_wikimedia(name: str, limit: int = 14) -> list[str]:
+def _fetch_wikimedia(name: str, limit: int = 12) -> list[str]:
     urls = []
     q = urllib.parse.quote_plus(name)
 
-    # 1. Wikipedia page main portrait
+    # 1. Wikipedia main infobox portrait FIRST (highest accuracy anchor for this exact person)
     try:
         wp_url = (
             f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
-            f"&gsrsearch={q}&gsrlimit=4&prop=pageimages&piprop=original|thumbnail&pithumbsize=900&format=json"
+            f"&gsrsearch={q}&gsrlimit=3&prop=pageimages&piprop=original|thumbnail&pithumbsize=900&format=json"
         )
         wp = _http_get_json(wp_url, ua=WIKI_UA)
         for page in wp.get("query", {}).get("pages", {}).values():
@@ -78,7 +96,7 @@ def _fetch_wikimedia(name: str, limit: int = 14) -> list[str]:
                 if u and not u.lower().endswith(".svg") and u not in urls:
                     urls.append(u)
     except Exception as exc:
-        print(f"[WEB-FR] Wikipedia lookup skipped: {exc}")
+        print(f"[WEB-FR] Wikipedia lookup skipped: {exc}", flush=True)
 
     # 2. Wikimedia Commons image files
     try:
@@ -96,33 +114,53 @@ def _fetch_wikimedia(name: str, limit: int = 14) -> list[str]:
                 if u and u not in urls:
                     urls.append(u)
     except Exception as exc:
-        print(f"[WEB-FR] Wikimedia Commons lookup skipped: {exc}")
+        print(f"[WEB-FR] Wikimedia Commons lookup skipped: {exc}", flush=True)
 
     return urls
 
 
-def _fetch_bing_images(name: str, limit: int = 15) -> list[str]:
+def _fetch_bing_images(name: str, limit: int = 18, multi_angle: bool = True) -> list[str]:
+    """Fetches front, interview (3/4), and side-profile candidates for better side-face matching."""
+    queries = (
+        [f"{name} face portrait", f"{name} interview", f"{name} side profile"]
+        if multi_angle
+        else [f"{name} face portrait"]
+    )
+    per_query = max(4, limit // len(queries))
+    buckets: list[list[str]] = []
+
+    for q_text in queries:
+        bucket = []
+        try:
+            q = urllib.parse.quote_plus(q_text)
+            html = _http_get_text(f"https://www.bing.com/images/search?q={q}&form=HDRSC2")
+            matches = re.findall(r'murl(?:&quot;|")?\s*:\s*(?:&quot;|")?(https?://[^"&]+)', html)
+            for u in matches:
+                u_clean = u.replace("\\/", "/")
+                if not u_clean.lower().endswith(".svg"):
+                    bucket.append(u_clean)
+                if len(bucket) >= per_query:
+                    break
+        except Exception as exc:
+            print(f"[WEB-FR] Bing image search skipped ({q_text}): {exc}", flush=True)
+        buckets.append(bucket)
+
+    # Interleave buckets so front, interview, and side-profile photos are evenly sampled
     urls = []
-    try:
-        q = urllib.parse.quote_plus(f"{name} face portrait")
-        html = _http_get_text(f"https://www.bing.com/images/search?q={q}&form=HDRSC2")
-        matches = re.findall(r'murl(?:&quot;|")?\s*:\s*(?:&quot;|")?(https?://[^"&]+)', html)
-        for u in matches:
-            u_clean = u.replace("\\/", "/")
-            if u_clean not in urls and not u_clean.lower().endswith(".svg"):
-                urls.append(u_clean)
+    for i in range(per_query):
+        for b in buckets:
+            if i < len(b) and b[i] not in urls:
+                urls.append(b[i])
             if len(urls) >= limit:
-                break
-    except Exception as exc:
-        print(f"[WEB-FR] Bing image search skipped: {exc}")
+                return urls
     return urls
 
 
-def fetch_candidate_face_urls(name: str, max_urls: int = 24) -> list[str]:
-    """Collects candidate portrait URLs from Google CSE (if configured), Wikipedia/Wikimedia, and Bing."""
+def fetch_candidate_face_urls(name: str, max_urls: int = 28, multi_angle: bool = True) -> list[str]:
+    """Collects multi-angle candidate portrait URLs from Google CSE, Wikipedia/Wikimedia, and Bing."""
     seen = set()
     out = []
-    for u in _fetch_google_cse(name) + _fetch_wikimedia(name) + _fetch_bing_images(name):
+    for u in _fetch_google_cse(name) + _fetch_wikimedia(name) + _fetch_bing_images(name, multi_angle=multi_angle):
         if u not in seen:
             seen.add(u)
             out.append(u)
@@ -131,16 +169,8 @@ def fetch_candidate_face_urls(name: str, max_urls: int = 24) -> list[str]:
     return out
 
 
-BIO_MARKERS = (
-    "born", "actor", "actress", "singer", "politician", "minister",
-    "president", "prime minister", "player", "cricketer", "footballer",
-    "athlete", "director", "musician", "artist", "celebrity", "writer",
-    "ceo", "scientist", "journalist", "governor", "businessperson",
-)
-
-
 def _filter_human_titles_batch(titles: list[str]) -> list[str]:
-    """Batch-verifies Wikipedia titles (up to 20 per call) as human biographies with portraits."""
+    """Batch-verifies Wikipedia titles (up to 20 per call) as human biographies."""
     verified: list[str] = []
     for i in range(0, len(titles), 20):
         chunk = titles[i : i + 20]
@@ -163,14 +193,28 @@ def _filter_human_titles_batch(titles: list[str]) -> list[str]:
     return verified
 
 
-def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
-    """100% dynamic resolver: finds real public figures from Wikipedia for any role/category query."""
+def _expand_role_queries(query: str) -> list[str]:
+    q = query.strip()
+    queries = [q]
+    low = q.lower()
+    for key, syns in ROLE_SYNONYMS.items():
+        if key in low:
+            for s in syns:
+                alt = re.sub(re.escape(key), s, low, flags=re.IGNORECASE).strip()
+                if alt and alt not in queries:
+                    queries.append(alt)
+    return queries[:4]
+
+
+def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
+    """100% dynamic resolver: finds real public figures from Wikipedia for any role/category/name query."""
     q = (query or "").strip()
     if not q:
         return []
 
     people: list[str] = []
     seen_low: set[str] = set()
+    expanded_queries = _expand_role_queries(q)
 
     def _add(name: str):
         low = name.strip().lower()
@@ -180,24 +224,29 @@ def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
 
     # 1. Dynamic Wikipedia "List of current ..." / "List of ..." pages -> batch-verified human links
     candidate_links: list[str] = []
-    skip_words = ("list of", "ministry", "cabinet", "government", "election", "party", "parliament", "united", "district", "act ", "constituency", "assembly")
-    for search_q in (f"List of current {q}", f"List of {q}"):
-        try:
-            enc = urllib.parse.quote_plus(search_q)
-            wp_url = (
-                f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
-                f"&gsrsearch={enc}&gsrlimit=2&prop=links&pllimit=80&plnamespace=0&format=json"
-            )
-            data = _http_get_json(wp_url, ua=WIKI_UA)
-            for page in data.get("query", {}).get("pages", {}).values():
-                for lnk in page.get("links", []):
-                    t = str(lnk.get("title") or "").strip()
-                    words = t.split()
-                    if 2 <= len(words) <= 4 and all(w[:1].isupper() for w in words):
-                        if not any(b in t.lower() for b in skip_words) and t not in candidate_links:
-                            candidate_links.append(t)
-        except Exception as exc:
-            print(f"[WEB-FR] Category list lookup skipped: {exc}", flush=True)
+    skip_words = (
+        "list of", "ministry", "cabinet", "government", "election", "party",
+        "parliament", "united", "district", "act ", "constituency", "assembly",
+        "television", "channel", "network", "awards", "cinema",
+    )
+    for eq in expanded_queries[:2]:
+        for search_q in (f"List of current {eq}", f"List of {eq}"):
+            try:
+                enc = urllib.parse.quote_plus(search_q)
+                wp_url = (
+                    f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
+                    f"&gsrsearch={enc}&gsrlimit=2&prop=links&pllimit=80&plnamespace=0&format=json"
+                )
+                data = _http_get_json(wp_url, ua=WIKI_UA)
+                for page in data.get("query", {}).get("pages", {}).values():
+                    for lnk in page.get("links", []):
+                        t = str(lnk.get("title") or "").strip()
+                        words = t.split()
+                        if 2 <= len(words) <= 4 and all(w[:1].isupper() for w in words):
+                            if not any(b in t.lower() for b in skip_words) and t not in candidate_links:
+                                candidate_links.append(t)
+            except Exception as exc:
+                print(f"[WEB-FR] Category list lookup skipped: {exc}", flush=True)
 
     if candidate_links:
         for person in _filter_human_titles_batch(candidate_links[:60]):
@@ -205,22 +254,53 @@ def resolve_category_people(query: str, max_people: int = 20) -> list[str]:
             if len(people) >= max_people:
                 return people[:max_people]
 
-    # 2. Direct dynamic Wikipedia biography search for the query
-    try:
-        enc = urllib.parse.quote_plus(q)
-        wp_url = (
-            f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
-            f"&gsrsearch={enc}&gsrlimit=30&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&format=json"
-        )
-        data = _http_get_json(wp_url, ua=WIKI_UA)
-        for page in data.get("query", {}).get("pages", {}).values():
-            if len(people) >= max_people:
-                break
-            t = str(page.get("title") or "").strip()
-            ext = str(page.get("extract") or "").lower()
-            if any(b in ext for b in BIO_MARKERS) and 2 <= len(t.split()) <= 4:
-                _add(t)
-    except Exception as exc:
-        print(f"[WEB-FR] Category Wikipedia batch lookup skipped: {exc}", flush=True)
+    # 2. Wikipedia Category members (gsrnamespace=14 -> categorymembers)
+    for eq in expanded_queries[:2]:
+        if len(people) >= max_people:
+            break
+        try:
+            enc = urllib.parse.quote_plus(eq)
+            cat_search = (
+                f"https://en.wikipedia.org/w/api.php?action=query&list=search"
+                f"&srsearch={enc}&srnamespace=14&srlimit=2&format=json"
+            )
+            cs = _http_get_json(cat_search, ua=WIKI_UA)
+            cat_titles: list[str] = []
+            for hit in cs.get("query", {}).get("search", []):
+                ctitle = urllib.parse.quote(str(hit.get("title") or ""))
+                cm_url = f"https://en.wikipedia.org/w/api.php?action=query&list=categorymembers&cmtitle={ctitle}&cmnamespace=0&cmlimit=40&format=json"
+                cm = _http_get_json(cm_url, ua=WIKI_UA)
+                for m in cm.get("query", {}).get("categorymembers", []):
+                    t = str(m.get("title") or "").strip()
+                    if 2 <= len(t.split()) <= 4 and t not in cat_titles:
+                        cat_titles.append(t)
+            if cat_titles:
+                for person in _filter_human_titles_batch(cat_titles[:40]):
+                    _add(person)
+                    if len(people) >= max_people:
+                        return people[:max_people]
+        except Exception as exc:
+            print(f"[WEB-FR] Wikipedia category members skipped: {exc}", flush=True)
+
+    # 3. Direct dynamic Wikipedia biography search across expanded queries
+    for eq in expanded_queries:
+        if len(people) >= max_people:
+            break
+        try:
+            enc = urllib.parse.quote_plus(eq)
+            wp_url = (
+                f"https://en.wikipedia.org/w/api.php?action=query&generator=search"
+                f"&gsrsearch={enc}&gsrlimit=25&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&format=json"
+            )
+            data = _http_get_json(wp_url, ua=WIKI_UA)
+            for page in data.get("query", {}).get("pages", {}).values():
+                if len(people) >= max_people:
+                    break
+                t = str(page.get("title") or "").strip()
+                ext = str(page.get("extract") or "").lower()
+                if any(b in ext for b in BIO_MARKERS) and 2 <= len(t.split()) <= 4:
+                    _add(t)
+        except Exception as exc:
+            print(f"[WEB-FR] Category Wikipedia batch lookup skipped: {exc}", flush=True)
 
     return people[:max_people]
