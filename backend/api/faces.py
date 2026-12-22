@@ -25,6 +25,7 @@ class RenameFacePayload(BaseModel):
 
 
 _cat_lock = threading.Lock()
+_cat_stop = threading.Event()
 _cat_status = {"running": False, "query": "", "done": 0, "total": 0, "current": "", "enrolled_total": 0}
 
 
@@ -140,6 +141,7 @@ def create_faces_router(manager):
         fr = manager.registry.get("fr")
 
         with _cat_lock:
+            _cat_stop.clear()
             _cat_status.update({
                 "running": True,
                 "query": payload.query,
@@ -152,6 +154,8 @@ def create_faces_router(manager):
         def _bg_worker():
             try:
                 for idx, person_name in enumerate(people):
+                    if _cat_stop.is_set():
+                        break
                     with _cat_lock:
                         _cat_status["current"] = person_name
                         _cat_status["done"] = idx
@@ -163,7 +167,7 @@ def create_faces_router(manager):
                     urls = fetch_candidate_face_urls(person_name, max_urls=target_n * 6, multi_angle=True)
                     added = 0
                     for u in urls:
-                        if existing + added >= target_n:
+                        if _cat_stop.is_set() or existing + added >= target_n:
                             break
                         img_b = download_image_bytes(u)
                         if not img_b:
@@ -191,6 +195,14 @@ def create_faces_router(manager):
 
         threading.Thread(target=_bg_worker, daemon=True).start()
         return {"status": "started", "people": people, "total": len(people)}
+
+    @r.post("/auto_enroll_stop")
+    def stop_auto_enroll_category():
+        _cat_stop.set()
+        with _cat_lock:
+            _cat_status["running"] = False
+            _cat_status["current"] = ""
+        return {"status": "stopped"}
 
     @r.patch("/{face_id}")
     def rename_face(face_id: str, payload: RenameFacePayload):

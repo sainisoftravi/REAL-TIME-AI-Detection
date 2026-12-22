@@ -147,6 +147,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ query, max_people, samples_per_person }),
     }),
+  stopCategoryEnroll: () =>
+    req<{ status: string }>("/api/faces/auto_enroll_stop", { method: "POST" }),
   getEnrollStatus: () =>
     req<{ running: boolean; query: string; done: number; total: number; current: string; enrolled_total: number }>(
       "/api/faces/enroll_status"

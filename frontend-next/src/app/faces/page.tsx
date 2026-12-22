@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import type { FaceProfile } from "@/lib/types";
 
 const CATEGORY_PRESETS = [
-  { label: "Indian Anchors", query: "indian anchor" },
+  { label: "Indian Anchors", query: "indian television news anchor" },
   { label: "World Anchors", query: "world news anchor" },
   { label: "Indian Actors", query: "indian actor" },
   { label: "Chief Ministers", query: "chief minister" },
@@ -201,6 +201,19 @@ export default function FacesPage() {
           >
             {catStatus?.running ? `Enrolling ${catStatus.done}/${catStatus.total}...` : "Auto-Enroll Category"}
           </button>
+          {catStatus?.running && (
+            <button
+              type="button"
+              onClick={async () => {
+                await api.stopCategoryEnroll();
+                setMsg("Stopped category auto-enrollment.");
+                await load();
+              }}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm"
+            >
+              Stop
+            </button>
+          )}
         </form>
 
         <div className="flex flex-wrap gap-2">

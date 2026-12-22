@@ -169,8 +169,8 @@ def fetch_candidate_face_urls(name: str, max_urls: int = 28, multi_angle: bool =
     return out
 
 
-def _filter_human_titles_batch(titles: list[str]) -> list[str]:
-    """Batch-verifies Wikipedia titles (up to 20 per call) as human biographies."""
+def _filter_human_titles_batch(titles: list[str], role_hints: tuple[str, ...] = (), region_hints: tuple[str, ...] = ()) -> list[str]:
+    """Batch-verifies Wikipedia titles (up to 20 per call) as human biographies matching optional role/region."""
     verified: list[str] = []
     for i in range(0, len(titles), 20):
         chunk = titles[i : i + 20]
@@ -186,8 +186,13 @@ def _filter_human_titles_batch(titles: list[str]) -> list[str]:
             for page in data.get("query", {}).get("pages", {}).values():
                 t = str(page.get("title") or "").strip()
                 ext = str(page.get("extract") or "").lower()
-                if t and any(b in ext for b in BIO_MARKERS):
-                    verified.append(t)
+                if not t or not any(b in ext for b in BIO_MARKERS):
+                    continue
+                if role_hints and not any(rh in ext for rh in role_hints):
+                    continue
+                if region_hints and not any(rg in ext for rg in region_hints):
+                    continue
+                verified.append(t)
         except Exception as exc:
             print(f"[WEB-FR] Batch bio verify skipped: {exc}", flush=True)
     return verified
@@ -215,6 +220,22 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
     people: list[str] = []
     seen_low: set[str] = set()
     expanded_queries = _expand_role_queries(q)
+    q_low = q.lower()
+
+    region_hints: tuple[str, ...] = ("indian", "india") if "indian" in q_low else ()
+    role_hints: tuple[str, ...] = ()
+    if any(k in q_low for k in ("anchor", "journalist", "presenter", "reporter")):
+        role_hints = ("journalist", "anchor", "presenter", "news", "television", "reporter", "host", "broadcaster")
+    elif any(k in q_low for k in ("actor", "actress", "bollywood", "hollywood")):
+        role_hints = ("actor", "actress", "film", "cinema")
+    elif "chief minister" in q_low:
+        role_hints = ("chief minister", "politician")
+    elif "minister" in q_low:
+        role_hints = ("minister", "politician")
+    elif "president" in q_low or "prime minister" in q_low:
+        role_hints = ("president", "prime minister", "politician")
+    elif "cricketer" in q_low or "cricket" in q_low:
+        role_hints = ("cricketer", "cricket")
 
     def _add(name: str):
         low = name.strip().lower()
@@ -229,6 +250,7 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
         "parliament", "united", "district", "act ", "constituency", "assembly",
         "television", "channel", "network", "awards", "cinema",
     )
+    key_terms = [w for w in re.findall(r"[a-z]+", q_low) if len(w) >= 4 and w not in ("world", "indian")]
     for eq in expanded_queries[:2]:
         for search_q in (f"List of current {eq}", f"List of {eq}"):
             try:
@@ -239,6 +261,9 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
                 )
                 data = _http_get_json(wp_url, ua=WIKI_UA)
                 for page in data.get("query", {}).get("pages", {}).values():
+                    ptitle = str(page.get("title") or "").lower()
+                    if key_terms and not any(kt in ptitle for kt in key_terms) and not any(rh in ptitle for rh in role_hints):
+                        continue
                     for lnk in page.get("links", []):
                         t = str(lnk.get("title") or "").strip()
                         words = t.split()
@@ -249,7 +274,7 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
                 print(f"[WEB-FR] Category list lookup skipped: {exc}", flush=True)
 
     if candidate_links:
-        for person in _filter_human_titles_batch(candidate_links[:60]):
+        for person in _filter_human_titles_batch(candidate_links[:60], role_hints=role_hints, region_hints=region_hints):
             _add(person)
             if len(people) >= max_people:
                 return people[:max_people]
@@ -275,7 +300,7 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
                     if 2 <= len(t.split()) <= 4 and t not in cat_titles:
                         cat_titles.append(t)
             if cat_titles:
-                for person in _filter_human_titles_batch(cat_titles[:40]):
+                for person in _filter_human_titles_batch(cat_titles[:40], role_hints=role_hints, region_hints=region_hints):
                     _add(person)
                     if len(people) >= max_people:
                         return people[:max_people]
@@ -298,8 +323,13 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
                     break
                 t = str(page.get("title") or "").strip()
                 ext = str(page.get("extract") or "").lower()
-                if any(b in ext for b in BIO_MARKERS) and 2 <= len(t.split()) <= 4:
-                    _add(t)
+                if not any(b in ext for b in BIO_MARKERS) or not (2 <= len(t.split()) <= 4):
+                    continue
+                if role_hints and not any(rh in ext for rh in role_hints):
+                    continue
+                if region_hints and not any(rg in ext for rg in region_hints):
+                    continue
+                _add(t)
         except Exception as exc:
             print(f"[WEB-FR] Category Wikipedia batch lookup skipped: {exc}", flush=True)
 
