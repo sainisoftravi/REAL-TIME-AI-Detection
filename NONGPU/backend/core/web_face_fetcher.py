@@ -169,6 +169,36 @@ def fetch_candidate_face_urls(name: str, max_urls: int = 28, multi_angle: bool =
     return out
 
 
+NON_PERSON_TITLE_WORDS = (
+    "list of", "ministry", "cabinet", "government", "election", "party",
+    "parliament", "united", "district", "constituency", "assembly",
+    "council", "administration", "tenure", "presidency", "premiership",
+    "governorship", "awards", "cinema", "television", "channel", "network",
+    "first ", "second ", "third ", "fourth ", "fifth ", "sixth ",
+    "seventh ", "eighth ", "ninth ", "tenth ", "interim ", "coalition",
+)
+NON_PERSON_EXT_MARKERS = (
+    "council of ministers", "was formed on", "is the government",
+    "general election", "legislative assembly", "television channel",
+    "news network", "news channel", "broadcasting", "political party",
+)
+
+
+def _is_person_bio(title: str, extract: str) -> bool:
+    """Ensures a Wikipedia page is an actual individual person, not a ministry/cabinet/channel."""
+    t_low = (title or "").strip().lower()
+    if not t_low or any(ch.isdigit() for ch in t_low):
+        return False
+    if any(w in t_low for w in NON_PERSON_TITLE_WORDS):
+        return False
+    ext_low = (extract or "").strip().lower()
+    if not ext_low or any(m in ext_low for m in NON_PERSON_EXT_MARKERS):
+        return False
+    if ext_low.startswith("the ") and "born" not in ext_low:
+        return False
+    return any(b in ext_low for b in BIO_MARKERS)
+
+
 def _matches_region(text: str, region_hints: tuple[str, ...]) -> bool:
     """Word-boundary region match (e.g. prevents 'indian' from matching 'indiana')."""
     if not region_hints:
@@ -194,7 +224,7 @@ def _filter_human_titles_batch(titles: list[str], role_hints: tuple[str, ...] = 
             for page in data.get("query", {}).get("pages", {}).values():
                 t = str(page.get("title") or "").strip()
                 ext = str(page.get("extract") or "").lower()
-                if not t or not any(b in ext for b in BIO_MARKERS):
+                if not _is_person_bio(t, ext):
                     continue
                 if role_hints and not any(rh in ext for rh in role_hints):
                     continue
@@ -336,7 +366,7 @@ def resolve_category_people(query: str, max_people: int = 30) -> list[str]:
                     break
                 t = str(page.get("title") or "").strip()
                 ext = str(page.get("extract") or "").lower()
-                if not any(b in ext for b in BIO_MARKERS) or not (2 <= len(t.split()) <= 4):
+                if not _is_person_bio(t, ext) or not (2 <= len(t.split()) <= 4):
                     continue
                 if role_hints and not any(rh in ext for rh in role_hints):
                     continue

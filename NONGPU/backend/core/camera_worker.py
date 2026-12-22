@@ -284,7 +284,7 @@ class CameraWorker:
             for x1, y1, x2, y2, color, ai_type, lbl_txt, conf_val in boxes:
                 cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
                 if lbl_txt:
-                    label = f"[{ai_type.upper()}] {lbl_txt} ({conf_val:.0%})"
+                    label = f"{lbl_txt} ({conf_val:.0%})" if ai_type == "fr" else f"[{ai_type.upper()}] {lbl_txt} ({conf_val:.0%})"
                     (tw, th), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, font_thick)
                     box_h = th + baseline + 8
                     lbl_y1 = min(max(0, h - box_h), y2 + 2)
