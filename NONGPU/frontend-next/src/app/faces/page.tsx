@@ -197,9 +197,10 @@ export default function FacesPage() {
           <button
             type="submit"
             disabled={Boolean(catStatus?.running)}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 shadow-sm"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 shadow-sm"
           >
-            {catStatus?.running ? `Enrolling ${catStatus.done}/${catStatus.total}...` : "Auto-Enroll Category"}
+            <Search className="w-3.5 h-3.5" />
+            {catStatus?.running ? `Enrolling ${catStatus.done}/${catStatus.total}...` : "Search & Enroll"}
           </button>
           {catStatus?.running && (
             <button

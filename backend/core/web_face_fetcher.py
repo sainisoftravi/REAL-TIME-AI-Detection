@@ -236,10 +236,30 @@ def _filter_human_titles_batch(titles: list[str], role_hints: tuple[str, ...] = 
     return verified
 
 
+QUERY_ABBREVS = {
+    "up": "Uttar Pradesh",
+    "mp": "Madhya Pradesh",
+    "tn": "Tamil Nadu",
+    "ap": "Andhra Pradesh",
+    "hp": "Himachal Pradesh",
+    "jk": "Jammu and Kashmir",
+    "uk": "United Kingdom",
+    "us": "United States",
+    "usa": "United States",
+    "cm": "chief minister",
+    "pm": "prime minister",
+}
+
+
 def _expand_role_queries(query: str) -> list[str]:
     q = query.strip()
-    queries = [q]
-    low = q.lower()
+    norm = q
+    for abbr, full in QUERY_ABBREVS.items():
+        norm = re.sub(rf"\b{re.escape(abbr)}\b", full, norm, flags=re.IGNORECASE)
+    queries = [norm] if norm.lower() != q.lower() else []
+    if q not in queries:
+        queries.append(q)
+    low = norm.lower()
     for key, syns in ROLE_SYNONYMS.items():
         if key in low:
             for s in syns:
